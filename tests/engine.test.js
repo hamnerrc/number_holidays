@@ -100,7 +100,7 @@ test("stacked SI×binary plain counts pass the gate", () => {
 test("calendar birthdays: born 2000-01-01 (23 Tevet 5760) -> 23 Tevet each Hebrew year", async () => {
     const { hebrewFromFixed, rdFromLocal } = await import("../js/calendars.js");
     const heb = life.filter(e => e.unitId === "cal-Hebrew");
-    assert.ok(heb.length > 80);
+    assert.ok(heb.length > 10 && heb.length < 40); // round 11: nice counts only
     for (const e of heb.slice(0, 20)) {
         const h = hebrewFromFixed(rdFromLocal(e.t));
         assert.equal(h.m, 10);
@@ -141,7 +141,10 @@ test("leap seconds: born before 1972 gets all 27; born after 2017 gets none", as
     assert.equal(afterExact(young, 1e12) - young, 1e12);
 });
 
-test("lived-through and coincidence families", () => {
+test("lived-through and coincidence families", async () => {
+    // Existence checks run before the share caps, which may drop any single one.
+    const { candidates } = await import("../js/engine.js");
+    const life = candidates(birth, birth, birth + 90 * YEAR);
     assert.ok(life.some(e => e.headline === "Your 500th full moon"));
     assert.ok(life.some(e => /blue moon$/.test(e.headline)));
     assert.ok(life.some(e => e.headline === "Your 100th season"));
@@ -214,17 +217,35 @@ test("round 9: coincidences, stars, π, hex-years, zodiac, holidays, Mercury at 
     assert.ok(computeEvents(l, l + 39 * YEAR, l + 41 * YEAR).some(x => x.headline === "Your 10th real birthday"));
 });
 
-test("round 10: eclipses, Mid-Autumn, sky and calendar coincidences on birthdays, dog years, e decades", async () => {
+test("round 10: eclipses, holidays, sky and calendar coincidences on birthdays, dog years, e decades", async () => {
     const { eclipsesBetween } = await import("../js/astro.js");
     const { chineseDate } = await import("../js/calendars.js");
     const kinds = eclipsesBetween(Date.UTC(2024, 0, 1), Date.UTC(2025, 0, 1)).map(e => [new Date(e.t).toISOString().slice(0, 10), e.kind]);
     assert.deepEqual(kinds, [["2024-04-08", "total solar"], ["2024-09-18", "partial lunar"], ["2024-10-02", "annular solar"]]);
     for (const [y, m, d] of [[2017, 10, 4], [2020, 10, 1], [2025, 10, 6]]) assert.deepEqual(chineseDate(y, 8, 15), { y, m, d });
-    const at = (iso, a, z) => { const b = Date.parse(iso); return computeEvents(b, b + a * YEAR, b + z * YEAR).map(e => e.headline); };
+    const at = (iso, a, z) => { const b = Date.parse(iso); return computeEvents(b, b + a * YEAR, b + z * YEAR).flatMap(e => [e.headline, ...e.also]); };
     assert.ok(at("1990-04-08T12:00:00", 33, 35).includes("A total solar eclipse on your 34th birthday"));
     assert.ok(at("1990-08-30T12:00:00", 32, 34).includes("A blue moon on your 33rd birthday"));
-    assert.ok(at("1990-10-06T12:00:00", 34, 36).includes("Your 35th birthday is on the Mid-Autumn Festival"));
+    assert.ok(at("1990-02-17T12:00:00", 35, 37).includes("Your 36th birthday is on Chinese New Year")); // with Mardi Gras, 2026
+    assert.ok(!at("1990-10-06T12:00:00", 34, 36).some(h => /Mid-Autumn/.test(h))); // round 11: globally known holidays only
     const life = at("1990-03-17T08:41:00", 0, 90);
     for (const h of ["Your 76th birthday is also your 76th Hebrew birthday", "Your 18th Venus birthday is a Friday the 13th",
         "A new moon on your 28th birthday", "You are 100 dog years old", "You are e decades old"]) assert.ok(life.includes(h), h);
+});
+
+test("round 11: 25-hour birthdays, apsides, palindromes, cat years, planet birthdays on holidays, nice counts", async () => {
+    const { apsides } = await import("../js/astro.js");
+    const [p, a] = apsides(2025);
+    assert.ok(Math.abs(p.t - Date.UTC(2025, 0, 4, 13, 28)) < 3600000 && Math.abs(a.t - Date.UTC(2025, 6, 3, 19, 55)) < 3600000);
+    const at = (iso, a0, z) => { const b = Date.parse(iso); return computeEvents(b, b + a0 * YEAR, b + z * YEAR).flatMap(e => [e.headline, ...e.also]); };
+    assert.ok(at("1990-02-02T12:00:00", 29, 31).includes("Your 30th birthday is a palindrome date, 2020-02-02"));
+    assert.ok(at("1990-01-03T12:00:00", 35, 37).includes("Earth closest to the Sun on your 36th birthday"));
+    const life = at("1990-03-17T08:41:00", 0, 90);
+    assert.ok(life.includes("You are 100 cat years old"));
+    assert.ok(life.includes("Your 161st Mercury birthday is on Christmas Day"));
+    assert.ok(!life.some(h => /Fourth of July|Thanksgiving|Labor Day/.test(h)));
+    assert.ok(!life.includes("Your 64th Friday the 13th") && !life.includes("Your 36th Hebrew birthday"));
+    // A 25-hour birthday, wherever the clocks change on it in this time zone.
+    const b = Date.parse("1990-11-02T12:00:00"), len = new Date(2025, 10, 3) - new Date(2025, 10, 2);
+    if (len !== 86400000) assert.ok(at("1990-11-02T12:00:00", 34, 36).includes(`Your 35th birthday is ${Math.round(len / 3600000)} hours long`));
 });

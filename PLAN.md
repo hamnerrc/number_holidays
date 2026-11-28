@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v8 shipped** (2026-11-28). Calibration rounds 1–6, 9 and 10, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v9 shipped** (2026-11-28). Calibration rounds 1–6 and 9–11, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -310,6 +310,20 @@ no more than (2·1/N)% of the holidays."
   Festival (Chinese 8/15 with leap months; checked against 10 years), US Labor Day.
 - **Out:** φ and τ decades (2), famous durations like the 10,000-hour rule (2), milestones on
   Friday the 13th (3, "not related to the user at all").
+
+### Calibration round 11 (2026-11-28)
+
+- **In:** 25- or 23-hour birthdays when the clocks change (8; the viewer's own time zone),
+  planet birthdays on Christmas Day, New Year's Day, Halloween or Valentine's Day (7), cat
+  years (7; 15, then 9, then 4 a year), palindrome-date birthdays (7), Earth closest to or
+  farthest from the Sun on your birthday (6; from VSOP87 distance terms, within ~30 min).
+- **Out:** powers of 2 on planet birthdays (2), and most extra holidays (1–2).
+- **Decisions:** Friday-the-13th counts and Hebrew/Islamic birthdays at nice counts only.
+- **Rule (user, mid-round):** holidays only if known around the world and dated the same
+  everywhere: Easter, Good Friday, Mardi Gras, Chinese New Year, Eid al-Fitr, Passover,
+  Hanukkah; Christmas Day, New Year's Day, Halloween, Valentine's Day for planet birthdays.
+  Removed: US-only (Thanksgiving, Labor/Memorial/MLK Day), Mother's and Father's Day (dates
+  differ by country), Rosh Hashanah, Yom Kippur, the Mid-Autumn Festival.
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

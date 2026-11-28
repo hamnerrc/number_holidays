@@ -172,3 +172,41 @@ export function eclipsesBetween(fromMs, toMs) {
     }
     return out;
 }
+
+// Earth–Sun distance in AU from the main VSOP87 terms (Meeus, Appendix III), which
+// include the Moon's pull on the Earth; the Moon moves perihelion by up to about a day.
+const R0 = [[100013989, 0, 0], [1670700, 3.0984635, 6283.07585], [13956, 3.05525, 12566.1517], [3084, 5.1985, 77713.7715],
+    [1628, 1.1739, 5753.3849], [1576, 2.8469, 7860.4194], [925, 5.453, 11506.77], [542, 4.564, 3930.21], [472, 3.661, 5884.927],
+    [346, 0.964, 5507.553], [329, 5.9, 5223.694], [307, 0.299, 5573.143], [243, 4.273, 11790.629], [212, 5.847, 1577.344],
+    [186, 5.022, 10977.079], [175, 3.012, 18849.228], [110, 5.055, 5486.778], [98, 0.89, 6069.78], [86, 5.69, 15720.84],
+    [86, 1.27, 161000.69], [65, 0.27, 17260.15], [63, 0.92, 529.69], [57, 2.01, 83996.85], [56, 5.24, 71430.7],
+    [49, 3.25, 2544.31], [47, 2.58, 775.52], [45, 5.54, 9437.76], [43, 6.01, 6275.96], [39, 5.36, 4694], [38, 2.39, 8827.39],
+    [37, 0.83, 19651.05], [37, 4.9, 12139.55], [36, 1.67, 12036.46], [35, 1.84, 2942.46], [33, 0.24, 7084.9],
+    [32, 0.18, 5088.63], [32, 1.78, 398.15], [28, 1.21, 6286.6], [28, 1.9, 6279.55], [26, 4.59, 10447.39]];
+const R1 = [[103019, 1.10749, 6283.07585], [1721, 1.0644, 12566.1517], [702, 3.142, 0], [32, 1.02, 18849.23],
+    [31, 2.84, 5507.55], [25, 1.32, 5223.69], [18, 1.42, 1577.34], [10, 5.91, 10977.08], [9, 1.42, 6275.96], [9, 0.27, 5486.78]];
+const R2 = [[4359, 5.7846, 6283.0758], [124, 5.579, 12566.152], [12, 3.14, 0], [9, 3.63, 77713.77], [6, 1.87, 5573.14], [3, 5.47, 18849.23]];
+const R3 = [[145, 4.273, 6283.076], [7, 3.92, 12566.15]];
+const R4 = [[4, 2.56, 6283.08]];
+export function earthSunDistance(ms) {
+    const year = 1970 + ms / (365.2425 * 86400000);
+    const tau = (ms / 86400000 + JD_UNIX + deltaT(year) / 86400 - 2451545) / 365250;
+    const sum = terms => terms.reduce((a, [A, B, C]) => a + A * Math.cos(B + C * tau), 0);
+    return (sum(R0) + tau * sum(R1) + tau ** 2 * sum(R2) + tau ** 3 * sum(R3) + tau ** 4 * sum(R4)) / 1e8;
+}
+// Perihelion (early January) and aphelion (early July) of a year, to within minutes.
+export function apsides(year) {
+    const H = 3600000;
+    const find = (from, to, sign) => {
+        let best = from, bv = Infinity;
+        for (let t = from; t <= to; t += H) { const v = sign * earthSunDistance(t); if (v < bv) { bv = v; best = t; } }
+        for (let step = H / 2; step > 1000; step /= 2) {
+            for (const t of [best - step, best + step]) { const v = sign * earthSunDistance(t); if (v < bv) { bv = v; best = t; } }
+        }
+        return best;
+    };
+    return [
+        { t: find(Date.UTC(year, 0, 1) - 3 * 86400000, Date.UTC(year, 0, 9), 1), kind: "perihelion" },
+        { t: find(Date.UTC(year, 5, 30), Date.UTC(year, 6, 10), -1), kind: "aphelion" },
+    ];
+}
