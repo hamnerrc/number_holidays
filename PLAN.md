@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v10 shipped** (2026-11-28). Calibration rounds 1–6 and 9–12, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v11 shipped** (2026-11-28). Calibration rounds 1–6 and 9–13, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -332,6 +332,14 @@ forward), 25-hour planet birthdays, planet birthdays on the global moving holida
 moon or eclipse on a planet birthday (only the first of a full-moon streak: a Mercury year is
 almost exactly 3 lunar months), an Islamic or Hebrew birthday on a fixed holiday, and
 repeating-date birthdays (3/3/33).
+
+### Calibration round 13 (2026-11-28): life milestones
+
+- **In:** a birthday on every day of the week (8), all 14 possible calendars lived through (8),
+  a Friday the 13th in every month of your life (7), solstices, equinoxes, new moons and
+  perihelion/aphelion on planet birthdays (6), 25-hour Hebrew or Islamic birthdays (6).
+- User direction: keep going until about one holiday a day again, with coincidences and
+  also new ways to represent numbers, like the power towers.
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

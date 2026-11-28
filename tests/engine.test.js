@@ -263,3 +263,14 @@ test("round 12: birth minute twice or skipped, planet birthdays on holidays, 25-
     if (fallBack) assert.ok(at("1990-11-02T01:30:00", 34, 36).includes("You turn 35 twice: at 01:30, and again an hour later"));
     assert.ok(!at("1990-11-02T12:00:00", 34, 36).some(h => /twice/.test(h)), "an unknown (noon) birth time never triggers it");
 });
+
+test("round 13: life milestones, more sky on planet birthdays, 25-hour calendar birthdays", () => {
+    const b = Date.parse("1990-03-17T08:41:00");
+    const life = computeEvents(b, b, b + 90 * YEAR).flatMap(e => [e.headline, ...e.also]);
+    for (const h of ["You've now had a birthday on every day of the week", "You've now lived through all 14 possible calendars",
+        "Every month has now had a Friday the 13th in your life", "The June solstice on your 26th Mercury birthday",
+        "A new moon on your 79th Mercury birthday", "Earth closest to the Sun on your 186th Mercury birthday"]) assert.ok(life.includes(h), h);
+    const weekdays = computeEvents(b, b, b + 90 * YEAR).filter(e => e.unitId === "every-weekday");
+    assert.equal(weekdays.length, 1);
+    assert.equal(new Date(weekdays[0].t).getFullYear(), 1997);
+});

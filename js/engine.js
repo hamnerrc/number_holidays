@@ -665,7 +665,7 @@ function birthdayCoincidences(birth, from, to) {
     const byDate = new Map();
     const add = (body, n, t) => { const k = dateKey(t); if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push({ body, n, t }); };
     for (const { n, t } of earthBirthdays(birth, from, to)) add(null, n, t);
-    const moons = fullMoonsBetween(from - 400 * DAY, to + DAY), news = newMoonsBetween(from - DAY, to + DAY);
+    const moons = fullMoonsBetween(from - 400 * DAY, to + DAY), news = newMoonsBetween(from - 400 * DAY, to + DAY);
     const eclipses = eclipsesBetween(from - DAY, to + DAY);
     const dayLength = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
     for (const b of BODIES) {
@@ -697,7 +697,15 @@ function birthdayCoincidences(birth, from, to) {
             const moonOn = tt => moons.find(x => dateKey(x) === dateKey(tt));
             const fm = moonOn(t) && !(n > 1 && moonOn(b.at(n - 1))) ? moonOn(t) : null;
             const ec = eclipses.find(x => dateKey(x.t) === dateKey(t));
-            const sky = ec ? [ec.t, `${/^[aeiou]/.test(ec.kind) ? "an" : "a"} ${ec.kind} eclipse`] : fm ? [fm, "a full moon"] : null;
+            // Round 13: new moons (first of a streak), solstices and equinoxes, perihelion and aphelion.
+            const newOn = tt => news.find(x => dateKey(x) === dateKey(tt));
+            const nm = newOn(t) && !(n > 1 && newOn(b.at(n - 1))) ? newOn(t) : null;
+            const yr = d.getFullYear();
+            const se = seasons(yr).map((x, i) => [x, `the ${SEASON_NAMES[i]}`]).find(([x]) => dateKey(x) === dateKey(t));
+            const ap = apsides(yr).find(x => dateKey(x.t) === dateKey(t));
+            const sky = ec ? [ec.t, `${/^[aeiou]/.test(ec.kind) ? "an" : "a"} ${ec.kind} eclipse`] : fm ? [fm, "a full moon"]
+                : nm ? [nm, "a new moon"] : se ? se
+                : ap ? [ap.t, ap.kind === "perihelion" ? "Earth closest to the Sun" : "Earth farthest from the Sun"] : null;
             if (sky && sky[0] >= from && sky[0] <= to) {
                 out.push({
                     t: sky[0], allDay: false, score: 7, pattern: "skybday", unitId: `sky-${b.id}`, family: "skybday",
@@ -718,6 +726,12 @@ function birthdayCoincidences(birth, from, to) {
         const cal = c.post.replace(" birthday", "");
         if (fixed && inWindow(c.t)) out.push(allDayEvent(c.t, "planethol", `holiday-${cal}`, "holiday", `Your ${c.main} ${cal} birthday is on`,
             fixed, "", c.why, 7, `Your ${c.main} ${cal} birthday is on ${fixed}`));
+        const len = dayLength(c.t);
+        if (inWindow(c.t) && Math.abs(len - DAY) >= 30 * MINUTE) {
+            const h = Math.round(len / HOUR);
+            out.push(allDayEvent(c.t, "dst", `dst-${cal}`, "dst", `Your ${c.main} ${cal} birthday is`, `${h} hours long`, "",
+                len > DAY ? "The clocks go back that day" : "The clocks go forward that day", 6.5, `Your ${c.main} ${cal} birthday is ${h} hours long`));
+        }
     }
     for (const c of calendarBirthdays(birth, from, to, true)) add({ name: c.post.replace(" birthday", "") }, parseInt(c.main, 10), c.t);
     for (const list of byDate.values()) {
@@ -755,7 +769,7 @@ function birthdayCoincidences(birth, from, to) {
         if (nm) onBirthday(nm, "a new moon", n, 7, "new-moon-birthday", "moonbday");
         const y = new Date(t).getFullYear();
         seasons(y).forEach((x, i) => {
-            if (dateKey(x) === dateKey(t)) onBirthday(x, `the ${["March equinox", "June solstice", "September equinox", "December solstice"][i]}`, n, 7, "season-birthday", "skybday");
+            if (dateKey(x) === dateKey(t)) onBirthday(x, `the ${SEASON_NAMES[i]}`, n, 7, "season-birthday", "skybday");
         });
         for (const ap of apsides(y)) {
             if (dateKey(ap.t) === dateKey(t)) onBirthday(ap.t, ap.kind === "perihelion" ? "Earth closest to the Sun" : "Earth farthest from the Sun",
@@ -831,6 +845,7 @@ function birthdayCoincidences(birth, from, to) {
     return out;
 }
 
+const SEASON_NAMES = ["March equinox", "June solstice", "September equinox", "December solstice"];
 const FIXED_HOLIDAYS = { "12-25": "Christmas Day", "1-1": "New Year's Day", "10-31": "Halloween", "2-14": "Valentine's Day" };
 
 // Gregorian Easter (anonymous computus).
@@ -954,6 +969,49 @@ function roundNineMisc(birth, from, to) {
             say: "as long in the 2000s as in the 1900s", why: "", also: [], named: false,
             headline: "You've now lived as long in the 2000s as in the 1900s",
         });
+    }
+    return out;
+}
+
+// Round 13: one-time milestones of your whole life so far.
+function lifeMilestones(birth, from, to) {
+    const out = [];
+    const inWindow = t => startOfDay(t) + DAY > from && startOfDay(t) <= to;
+    const by = new Date(birth).getFullYear();
+    const seen = new Set();
+    for (let n = 0; n <= 12; n++) {
+        const t = addMonths(birth, 12 * n);
+        seen.add(new Date(t).getDay());
+        if (seen.size === 7) {
+            if (inWindow(t)) out.push(allDayEvent(t, "life", "every-weekday", "life", "You've now had a birthday on", "every day of the week", "",
+                "Leap years make your birthday skip a weekday now and then, so this takes 7 to 10 years", 8,
+                "You've now had a birthday on every day of the week"));
+            break;
+        }
+    }
+    const leap = y => new Date(y, 1, 29).getMonth() === 1, kinds = new Set();
+    for (let y = by; y < by + 60; y++) {
+        kinds.add(`${new Date(y, 0, 1).getDay()}${leap(y)}`);
+        if (kinds.size === 14) {
+            const t = new Date(y, 0, 1).getTime();
+            if (inWindow(t)) out.push(allDayEvent(t, "life", "all-calendars", "life", "You've now lived through", "all 14 possible calendars", "",
+                "A year starts on one of 7 weekdays and is a leap year or not, so there are only 14 calendars", 8,
+                "You've now lived through all 14 possible calendars"));
+            break;
+        }
+    }
+    const months = new Set();
+    for (let y = by; y < by + 30; y++) {
+        for (let m = 0; m < 12; m++) {
+            const d = new Date(y, m, 13);
+            if (d.getTime() < startOfDay(birth) || d.getDay() !== 5) continue;
+            months.add(m);
+            if (months.size === 12) {
+                if (inWindow(d.getTime())) out.push(allDayEvent(d.getTime(), "life", "f13-every-month", "life", "Every month has now had",
+                    "a Friday the 13th", "in your life", "", 7, "Every month has now had a Friday the 13th in your life"));
+                return out;
+            }
+        }
     }
     return out;
 }
@@ -1089,7 +1147,7 @@ const GROUP_OF = {
     calcount: "calendar counts", weekday: "calendar counts", century: "calendar counts",
     coincidence: "coincidences", double: "coincidences", moonbday: "coincidences", fri13bday: "coincidences",
     holiday: "coincidences", leapling: "coincidences", skybday: "coincidences", planetf13: "coincidences",
-    dog: "pet years", dst: "coincidences", palindrome: "coincidences", planethol: "coincidences",
+    dog: "pet years", life: "life milestones", dst: "coincidences", palindrome: "coincidences", planethol: "coincidences",
     zodiac: "other calendars", constant: "expressions", hexage: "hex words",
     word: "number words", mixed: "repeats", lifespan: "lifespans",
 };
@@ -1190,6 +1248,7 @@ export function candidates(birth, from, to) {
         ...birthdayCoincidences(birth, from, to),
         ...roundNineMisc(birth, from, to),
         ...zodiacEvents(birth, from, to),
+        ...lifeMilestones(birth, from, to),
     ]));
 }
 
