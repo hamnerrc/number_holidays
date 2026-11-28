@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v11 shipped** (2026-11-28). Calibration rounds 1–6 and 9–13, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v12 shipped** (2026-11-28). Calibration rounds 1–6 and 9–14, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -340,6 +340,14 @@ repeating-date birthdays (3/3/33).
   perihelion/aphelion on planet birthdays (6), 25-hour Hebrew or Islamic birthdays (6).
 - User direction: keep going until about one holiday a day again, with coincidences and
   also new ways to represent numbers, like the power towers.
+
+### Calibration round 14 (2026-11-28): new ways to write a number
+
+- **In:** calculator words (8: 5,318,008 minutes, 58,008 hours), c seconds (7), hex colour
+  codes (7: FFFFFF white, FF0000 red), perfect numbers (7: 496, 8,128, 33,550,336), every kind
+  of eclipse lived through (7), every date on the calendar (7), 1,000 of every weekday (7),
+  factorials that are exact weeks (6: 10! s = 6 weeks), squares of 111… (5, "sure").
+- **Out:** lakh and crore (2), Roman numerals (2).
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

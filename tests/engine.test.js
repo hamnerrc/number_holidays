@@ -72,7 +72,8 @@ test("same minute: 999,999,999 s (a second earlier) folds into 1 gigasecond", ()
 });
 
 test("events a minute apart both stay (2^24 - 1 and 2^24 minutes)", () => {
-    assert.ok(life.find(e => e.unitId === "min" && e.pattern === "ones" && e.main === "1".repeat(24)));
+    // 2²⁴ − 1 minutes is FFFFFF in hex, the colour code for white (round 14), with the binary as an "also".
+    assert.ok(life.find(e => e.unitId === "min" && e.main === "FFFFFF" && e.also.includes("2²⁴ − 1 minutes")));
     const pow = life.find(e => e.t === birth + 2 ** 24 * 60000 - 5000);
     assert.equal(pow.headline, "You are 16 mebiminutes old");
     assert.equal(pow.sub.main, "1" + "0".repeat(24));
@@ -273,4 +274,13 @@ test("round 13: life milestones, more sky on planet birthdays, 25-hour calendar 
     const weekdays = computeEvents(b, b, b + 90 * YEAR).filter(e => e.unitId === "every-weekday");
     assert.equal(weekdays.length, 1);
     assert.equal(new Date(weekdays[0].t).getFullYear(), 1997);
+});
+
+test("round 14: calculator words, c, hex colours, perfect numbers, factorial weeks, 111², life milestones", () => {
+    const b = Date.parse("1990-03-17T08:41:00");
+    const life = computeEvents(b, b, b + 90 * YEAR).flatMap(e => [e.headline, ...e.also]);
+    for (const h of ["You are 5,318,008 minutes old", "You are c seconds old", "You are FFFFFF minutes old (in hex)",
+        "You are 8,128 days old", "You are 12! seconds old", "You are 111² days old",
+        "You've now lived through every kind of eclipse", "You've now lived 1,000 of every day of the week",
+        "You've now lived through every date on the calendar, 29 February included"]) assert.ok(life.includes(h), h);
 });

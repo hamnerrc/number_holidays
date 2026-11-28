@@ -74,7 +74,7 @@ function thinned(key, cands, stepMs) {
     thinCache.set(key, set);
     return set;
 }
-const THINNED = ["hex", "power", "factorial", "tower"];
+const THINNED = ["hex", "power", "factorial", "tower", "perfect", "repsq"];
 
 // ---------- calendar arithmetic (local time) ----------
 
@@ -142,13 +142,16 @@ function numericEvents(birth, from, to) {
         const hi = ((to - birth) / approx) * slack;
         if (hi < 1) continue;
         for (const pid of unit.patterns) {
-            for (const c of PATTERNS[pid](lo, hi)) {
+            for (let c of PATTERNS[pid](lo, hi)) {
                 // (A neighbour under a minute away just folds into it: 999,999,999 s into 1 gigasecond.)
                 const gap = seriesStep(c) * approx;
                 if (gap < RARE_GAP && gap >= MINUTE) continue;
                 if (THINNED.includes(pid) && !thinned(`${unit.id}/${pid}`, PATTERNS[pid](1, Infinity), approx).has(c.v)) continue;
                 const t = unitTime(unit, birth, c.v);
                 if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
+                // Round 14: factorials of seconds and minutes from 10!/9! up are whole weeks.
+                const weeks = c.pattern === "factorial" && ["s", "min"].includes(unit.id) ? (c.v * unit.ms) / (7 * DAY) : 0;
+                if (weeks && isInt(weeks)) c = { ...c, base: 7, why: `${c.why} · exactly ${groupDigits(Math.round(weeks))} weeks` };
                 const score = c.base * unit.factor;
                 if (score < MIN_SCORE) continue;
                 const light = unit.light;
@@ -1000,6 +1003,26 @@ function lifeMilestones(birth, from, to) {
             break;
         }
     }
+    // Every kind of eclipse lived through (total, annular, hybrid, partial solar; total, partial lunar).
+    const kinds6 = new Set();
+    for (const e of eclipsesBetween(birth, birth + 60 * JULIAN_YEAR)) {
+        kinds6.add(e.kind);
+        if (kinds6.size === 6) {
+            if (inWindow(e.t)) out.push(allDayEvent(e.t, "life", "every-eclipse", "life", "You've now lived through", "every kind of eclipse", "",
+                "Total, annular, hybrid and partial solar eclipses; total and partial lunar ones", 7, "You've now lived through every kind of eclipse"));
+            break;
+        }
+    }
+    // Every date on the calendar: a full year lived, and a 29 February.
+    let feb = by;
+    while (new Date(feb, 1, 29).getMonth() !== 1 || new Date(feb, 1, 29).getTime() < startOfDay(birth)) feb++;
+    const allDates = Math.max(new Date(feb, 1, 29).getTime(), startOfDay(addMonths(birth, 12)) - DAY);
+    if (inWindow(allDates)) out.push(allDayEvent(allDates, "life", "every-date", "life", "You've now lived through every date on the calendar,",
+        "29 February included", "", "", 7, "You've now lived through every date on the calendar, 29 February included"));
+    // 1,000 of every weekday: the day the last of the seven reaches 1,000.
+    const thousand = addDays(startOfDay(birth), 999 * 7 + 6);
+    if (inWindow(thousand)) out.push(allDayEvent(thousand, "life", "thousand-weekdays", "life", "You've now lived 1,000", "of every day of the week", "",
+        "", 7, "You've now lived 1,000 of every day of the week"));
     const months = new Set();
     for (let y = by; y < by + 30; y++) {
         for (let m = 0; m < 12; m++) {
@@ -1135,7 +1158,7 @@ function capPerDay(events) {
 // total is set by the variety of rare things, and adding new kinds lets more through.
 export const SHARE_FACTOR = 1.5; // round 9: stricter (was 2)
 const GROUP_OF = {
-    pow2: "binary", ones: "binary",
+    pow2: "binary", ones: "binary", perfect: "expressions", repsq: "expressions",
     round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "round numbers",
     power: "expressions", tower: "expressions", factorial: "expressions",
     hex: "hex words",

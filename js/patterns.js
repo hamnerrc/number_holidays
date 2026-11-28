@@ -83,15 +83,15 @@ export const PATTERNS = {
     },
 
     hex(lo, hi) {
-        return HEX_WORDS
+        return [...HEX_WORDS, ...Object.keys(HEX_COLORS)]
             .map(w => ({ w, v: parseInt(w, 16) }))
             .filter(({ v }) => v >= lo && v <= hi)
             .map(({ w, v }) => ({
                 v, pattern: "hex",
                 main: w, mono: true, note: "in hex",
                 say: w,
-                why: `${groupDigits(v)} in decimal`,
-                base: w === "BADA55" ? 7.5 : w.length >= 4 ? 7 : 6, // round 5: "really funny"
+                why: HEX_COLORS[w] ? `The hex colour code for ${HEX_COLORS[w]} · ${groupDigits(v)} in decimal` : `${groupDigits(v)} in decimal`,
+                base: HEX_COLORS[w] ? 8.5 : w === "BADA55" ? 7.5 : w.length >= 4 ? 7 : 6, // round 5: "really funny"
             }));
     },
 
@@ -124,6 +124,25 @@ export const PATTERNS = {
         return out;
     },
 
+    // Round 14: perfect numbers (the sum of their divisors).
+    perfect(lo, hi) {
+        return [496, 8128, 33550336].filter(v => v >= lo && v <= hi).map(v => ({
+            v, pattern: "perfect", main: groupDigits(v), mono: false, note: "", say: groupDigits(v),
+            why: "A perfect number: the sum of its divisors", base: 7,
+        }));
+    },
+
+    // Round 14: squares of 111…, which come out as digit pyramids (111² = 12,321).
+    repsq(lo, hi) {
+        const out = [];
+        for (let k = 3; k <= 6; k++) {
+            const r = Number("1".repeat(k)), v = r * r;
+            if (v >= lo && v <= hi) out.push({ v, pattern: "repsq", main: `${groupDigits(r)}²`, mono: false, note: "",
+                say: `${groupDigits(r)}²`, why: `${groupDigits(r)}² = ${groupDigits(v)}`, base: 6 });
+        }
+        return out;
+    },
+
     tower(lo, hi) {
         return TOWERS
             .filter(({ v }) => v >= lo && v <= hi)
@@ -141,6 +160,9 @@ export const PATTERNS = {
 };
 
 // Broadly known English words that hex can spell. 0 stands in for O, 5 for S.
+// Round 14: the best-known web colour codes.
+export const HEX_COLORS = { FFFFFF: "white", FF0000: "red" };
+
 export const HEX_WORDS = [
     "ACE", "ADD", "BAD", "BED", "BEE", "CAB", "DAD", "FAD", "FED",
     "ABBA", "BABE", "BEAD", "BEEF", "CAFE", "DEAD", "DEAF", "DEED", "FACE", "FADE", "FEED",
@@ -166,6 +188,10 @@ export const FAMOUS = [
     { v: 8675309, unit: "min", main: "8,675,309", why: "867-5309 is the phone number in Tommy Tutone's 1981 song \"867-5309/Jenny\"" },
     { v: 24601, unit: "d", main: "24,601", why: "24601 is Jean Valjean's prisoner number in Les Misérables" },
     { v: 525600, unit: "min", main: "525,600", why: "\"Five hundred twenty-five thousand, six hundred minutes\": the minutes in a 365-day year, from \"Seasons of Love\" in the musical Rent" },
+    // Round 14.
+    { v: 5318008, unit: "min", main: "5,318,008", why: "5318008 spells BOOBIES on a calculator turned upside down" },
+    { v: 58008, unit: "h", main: "58,008", why: "58008 spells BOOBS on a calculator turned upside down" },
+    { v: 299792458, unit: "s", main: "c", why: "c = 299,792,458 metres per second, the speed of light, exact by definition" },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).

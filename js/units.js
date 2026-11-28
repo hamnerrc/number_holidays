@@ -17,7 +17,7 @@ const JULIAN_YEAR = 365.25 * DAY; // used by SI-style definitions (century = 100
 const C = 299792458; // speed of light, m/s, exact by definition
 const CS_HZ = 9192631770; // caesium-133 ticks per second, exact by definition
 
-const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower", "factorial", "power"];
+const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower", "factorial", "power", "perfect", "repsq"];
 const NUMERIC = ALL;
 
 export const UNITS = [
