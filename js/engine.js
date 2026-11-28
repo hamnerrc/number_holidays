@@ -365,6 +365,8 @@ function mixedRepeats(birth, from, to) {
         { max: 11, parts: ["years", "months", "days"], at: y => addDays(addMonths(birth, 13 * y), y) },
         { max: 23, parts: ["years", "days", "hours", "minutes"], at: y => addDays(addMonths(birth, 12 * y), y) + y * HOUR + y * MINUTE },
         { max: 59, parts: ["years", "days", "minutes", "seconds"], at: y => addDays(addMonths(birth, 12 * y), y) + y * MINUTE + y * SECOND },
+        { max: 51, parts: ["years", "weeks"], at: y => addDays(addMonths(birth, 12 * y), 7 * y) },
+        { max: 23, parts: ["years", "hours"], at: y => addMonths(birth, 12 * y) + y * HOUR },
     ];
     for (const v of variants) {
         for (let y = 1; y <= v.max; y++) {

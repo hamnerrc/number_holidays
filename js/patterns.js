@@ -108,6 +108,22 @@ export const PATTERNS = {
         return out;
     },
 
+    // Small-base powers written as an expression: 3¹⁹, 5¹³, 6¹¹, 7¹¹. (Bases 2, 4, 8 are
+    // powers of 2 and 10 is round; 9 = 3².) Base one digit, exponent at most two digits.
+    power(lo, hi) {
+        const out = [];
+        for (const a of [3, 5, 6, 7]) {
+            for (let k = 3; k <= 40; k++) {
+                const v = a ** k;
+                if (v > hi) break;
+                if (v < lo || k === a) continue; // k === a is a tower (nⁿ), handled there
+                out.push({ v, pattern: "power", main: `${a}${sup(k)}`, mono: false, note: "", say: `${a}${sup(k)}`,
+                    why: `${a}${sup(k)} = ${groupDigits(v)}`, base: 7 });
+            }
+        }
+        return out;
+    },
+
     tower(lo, hi) {
         return TOWERS
             .filter(({ v }) => v >= lo && v <= hi)
