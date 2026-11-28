@@ -249,3 +249,17 @@ test("round 11: 25-hour birthdays, apsides, palindromes, cat years, planet birth
     const b = Date.parse("1990-11-02T12:00:00"), len = new Date(2025, 10, 3) - new Date(2025, 10, 2);
     if (len !== 86400000) assert.ok(at("1990-11-02T12:00:00", 34, 36).includes(`Your 35th birthday is ${Math.round(len / 3600000)} hours long`));
 });
+
+test("round 12: birth minute twice or skipped, planet birthdays on holidays, 25-hour planet birthdays, sky, repeating dates", () => {
+    const at = (iso, a0, z) => { const b = Date.parse(iso); return computeEvents(b, b + a0 * YEAR, b + z * YEAR).flatMap(e => [e.headline, ...e.also]); };
+    const life = at("1990-03-17T08:41:00", 0, 90);
+    for (const h of ["Your 174th Mercury birthday is on Chinese New Year", "Your 161st Mercury birthday is on Christmas Day",
+        "Your 74th Islamic birthday is on New Year's Day", "A total solar eclipse on your 33rd Mercury birthday",
+        "An annular solar eclipse on your 35th Mercury birthday", "A full moon on your 199th Mercury birthday"]) assert.ok(life.includes(h), h);
+    assert.ok(!life.includes("A full moon on your 200th Mercury birthday"), "only the first of a full-moon streak");
+    assert.ok(at("1990-03-03T12:00:00", 42, 44).includes("Your 43rd birthday is 3/3/33"));
+    // Depends on this machine's time zone having clock changes; checked only where it does.
+    const fallBack = new Date(2025, 10, 3) - new Date(2025, 10, 2) > 86400000;
+    if (fallBack) assert.ok(at("1990-11-02T01:30:00", 34, 36).includes("You turn 35 twice: at 01:30, and again an hour later"));
+    assert.ok(!at("1990-11-02T12:00:00", 34, 36).some(h => /twice/.test(h)), "an unknown (noon) birth time never triggers it");
+});

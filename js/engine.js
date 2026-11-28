@@ -665,6 +665,9 @@ function birthdayCoincidences(birth, from, to) {
     const byDate = new Map();
     const add = (body, n, t) => { const k = dateKey(t); if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push({ body, n, t }); };
     for (const { n, t } of earthBirthdays(birth, from, to)) add(null, n, t);
+    const moons = fullMoonsBetween(from - 400 * DAY, to + DAY), news = newMoonsBetween(from - DAY, to + DAY);
+    const eclipses = eclipsesBetween(from - DAY, to + DAY);
+    const dayLength = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
     for (const b of BODIES) {
         for (let n = Math.max(1, Math.floor((from - birth) / b.ms) - 1); ; n++) {
             const t = b.at(n);
@@ -674,9 +677,34 @@ function birthdayCoincidences(birth, from, to) {
             const d = new Date(t);
             // Round 11: a planet birthday on a fixed-date holiday known everywhere.
             const fixed = FIXED_HOLIDAYS[`${d.getMonth() + 1}-${d.getDate()}`];
-            if (fixed) {
+            // Round 12: the globally known moving holidays too.
+            const moving = holidaysOf(d.getFullYear()).find(h => h.m === d.getMonth() + 1 && h.d === d.getDate());
+            const hol = fixed || moving?.name;
+            if (hol) {
                 out.push(allDayEvent(t, "planethol", `holiday-${b.id}`, "holiday", `Your ${ordinal(n)} ${b.name} birthday is on`,
-                    fixed, "", "", 7, `Your ${ordinal(n)} ${b.name} birthday is on ${fixed}`));
+                    hol, "", moving?.why || "", 7, `Your ${ordinal(n)} ${b.name} birthday is on ${hol}`));
+            }
+            // Round 12: 25-hour planet birthdays, and the sky on a planet birthday.
+            const len = dayLength(t);
+            if (Math.abs(len - DAY) >= 30 * MINUTE) {
+                const h = Math.round(len / HOUR);
+                out.push(allDayEvent(t, "dst", `dst-${b.id}`, "dst", `Your ${ordinal(n)} ${b.name} birthday is`, `${h} hours long`, "",
+                    len > DAY ? "The clocks go back that day" : "The clocks go forward that day", 7,
+                    `Your ${ordinal(n)} ${b.name} birthday is ${h} hours long`));
+            }
+            // A Mercury year is almost exactly 3 lunar months, so full moons come in streaks on
+            // consecutive Mercury birthdays; only the first of a streak counts.
+            const moonOn = tt => moons.find(x => dateKey(x) === dateKey(tt));
+            const fm = moonOn(t) && !(n > 1 && moonOn(b.at(n - 1))) ? moonOn(t) : null;
+            const ec = eclipses.find(x => dateKey(x.t) === dateKey(t));
+            const sky = ec ? [ec.t, `${/^[aeiou]/.test(ec.kind) ? "an" : "a"} ${ec.kind} eclipse`] : fm ? [fm, "a full moon"] : null;
+            if (sky && sky[0] >= from && sky[0] <= to) {
+                out.push({
+                    t: sky[0], allDay: false, score: 7, pattern: "skybday", unitId: `sky-${b.id}`, family: "skybday",
+                    pre: `${sky[1][0].toUpperCase()}${sky[1].slice(1)} on your`, main: ordinal(n), mono: false, note: "",
+                    post: `${b.name} birthday`, say: `${sky[1]} on your ${ordinal(n)} ${b.name} birthday`, why: "", also: [], named: false,
+                    headline: `${sky[1][0].toUpperCase()}${sky[1].slice(1)} on your ${ordinal(n)} ${b.name} birthday`,
+                });
             }
             if (d.getDate() === 13 && d.getDay() === 5) {
                 out.push(allDayEvent(t, "planetf13", `f13-${b.id}`, "fri13", `Your ${ordinal(n)} ${b.name} birthday is`,
@@ -685,6 +713,12 @@ function birthdayCoincidences(birth, from, to) {
         }
     }
     // Round 10: Hebrew and Islamic birthdays join in ("Your 76th birthday is also your 76th Hebrew birthday").
+    for (const c of calendarBirthdays(birth, from, to, true)) {
+        const d = new Date(c.t), fixed = FIXED_HOLIDAYS[`${d.getMonth() + 1}-${d.getDate()}`];
+        const cal = c.post.replace(" birthday", "");
+        if (fixed && inWindow(c.t)) out.push(allDayEvent(c.t, "planethol", `holiday-${cal}`, "holiday", `Your ${c.main} ${cal} birthday is on`,
+            fixed, "", c.why, 7, `Your ${c.main} ${cal} birthday is on ${fixed}`));
+    }
     for (const c of calendarBirthdays(birth, from, to, true)) add({ name: c.post.replace(" birthday", "") }, parseInt(c.main, 10), c.t);
     for (const list of byDate.values()) {
         if (list.length < 2) continue;
@@ -700,8 +734,6 @@ function birthdayCoincidences(birth, from, to) {
     }
     // A full moon on your birthday; a Friday the 13th birthday; real birthdays for leap-day babies.
     const bd = new Date(birth);
-    const moons = fullMoonsBetween(from - 32 * DAY, to + DAY), news = newMoonsBetween(from - DAY, to + DAY);
-    const eclipses = eclipsesBetween(from - DAY, to + DAY);
     const onBirthday = (when, what, n, score, unitId, pattern, why = "") => {
         if (when < from || when > to) return;
         out.push({
@@ -730,7 +762,7 @@ function birthdayCoincidences(birth, from, to) {
                 n, 6.5, "apsis-birthday", "skybday", ap.kind === "perihelion" ? "Perihelion, about 147.1 million km" : "Aphelion, about 152.1 million km");
         }
         for (const ec of eclipses) {
-            if (dateKey(ec.t) === dateKey(t)) onBirthday(ec.t, `a ${ec.kind} eclipse`, n, 7.5, "eclipse-birthday", "skybday",
+            if (dateKey(ec.t) === dateKey(t)) onBirthday(ec.t, `${/^[aeiou]/.test(ec.kind) ? "an" : "a"} ${ec.kind} eclipse`, n, 7.5, "eclipse-birthday", "skybday",
                 "The moment of greatest eclipse. It can be seen from part of the Earth, not everywhere");
         }
         const d = new Date(t);
@@ -761,6 +793,28 @@ function birthdayCoincidences(birth, from, to) {
             out.push(allDayEvent(t, "dst", "dst-birthday", "dst", `Your ${ordinal(n)} birthday is`, `${h} hours long`, "",
                 len > DAY ? "The clocks go back on your birthday" : "The clocks go forward on your birthday", 8,
                 `Your ${ordinal(n)} birthday is ${h} hours long`));
+        }
+        // Round 12: the clocks repeat or skip the minute you were born. (An unknown birth time is
+        // taken as 12:00, when clocks never change, so this needs a real birth time.)
+        const H = bd.getHours(), Mi = bd.getMinutes(), hm = `${String(H).padStart(2, "0")}:${String(Mi).padStart(2, "0")}`;
+        const wall = new Date(y, d.getMonth(), d.getDate(), H, Mi), later = new Date(wall.getTime() + HOUR);
+        if (wall.getHours() !== H || wall.getMinutes() !== Mi) {
+            out.push(allDayEvent(t, "dst", "dst-birth-minute", "dst", `On your ${ordinal(n)} birthday, the minute you were born,`, hm,
+                "doesn't exist", "The clocks go forward through it", 7.5,
+                `On your ${ordinal(n)} birthday, the minute you were born, ${hm}, doesn't exist`));
+        } else if (later.getHours() === H && later.getMinutes() === Mi) {
+            out.push({
+                t: wall.getTime(), allDay: false, score: 7.5, pattern: "dst", unitId: "dst-birth-minute", family: "dst",
+                pre: "You turn", main: String(n), mono: false, note: "", post: `twice: at ${hm}, and again an hour later`,
+                say: `you turn ${n} twice`, why: "The clocks go back through the minute you were born", also: [], named: false,
+                headline: `You turn ${n} twice: at ${hm}, and again an hour later`,
+            });
+        }
+        const yy = y % 100, dd = d.getDate(), mm = d.getMonth() + 1;
+        if (dd === mm && (dd <= 9 ? yy === 11 * dd : yy === dd)) {
+            const txt = `${mm}/${dd}/${String(yy).padStart(2, "0")}`;
+            out.push(allDayEvent(t, "palindrome", "repdate-birthday", "palindrome", `Your ${ordinal(n)} birthday is`, txt, "",
+                "Day, month and year all the same", 7, `Your ${ordinal(n)} birthday is ${txt}`));
         }
         const ymd = `${y}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
         if (ymd === [...ymd].reverse().join("")) {

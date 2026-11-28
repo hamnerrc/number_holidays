@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v9 shipped** (2026-11-28). Calibration rounds 1–6 and 9–11, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v10 shipped** (2026-11-28). Calibration rounds 1–6 and 9–12, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -324,6 +324,14 @@ no more than (2·1/N)% of the holidays."
   Hanukkah; Christmas Day, New Year's Day, Halloween, Valentine's Day for planet birthdays.
   Removed: US-only (Thanksgiving, Labor/Memorial/MLK Day), Mother's and Father's Day (dates
   differ by country), Rosh Hashanah, Yom Kippur, the Mid-Autumn Festival.
+
+### Calibration round 12 (2026-11-28): combinations
+
+All rated 7: your birth minute twice (clocks go back through it) or skipped (they go
+forward), 25-hour planet birthdays, planet birthdays on the global moving holidays, a full
+moon or eclipse on a planet birthday (only the first of a full-moon streak: a Mercury year is
+almost exactly 3 lunar months), an Islamic or Hebrew birthday on a fixed holiday, and
+repeating-date birthdays (3/3/33).
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7
