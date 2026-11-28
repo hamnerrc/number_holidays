@@ -58,3 +58,21 @@ test("prefix events: 1 millicentury is 36.5 days (beats 1 deciyear at the same i
     assert.equal(Math.round(e.t - birth), Math.round(3155760 * 1000));
     assert.ok(e.also.includes("1 deciyear"));
 });
+
+test("no duplicate times: timed events on distinct clock minutes, all-day ones on distinct dates", () => {
+    const mins = life.filter(e => !e.allDay).map(e => Math.floor(e.t / 60000));
+    assert.equal(new Set(mins).size, mins.length);
+    const dates = life.filter(e => e.allDay).map(e => new Date(e.t).toDateString());
+    assert.equal(new Set(dates).size, dates.length);
+});
+
+test("1,000,000,000 s beats 999,999,999 s a second earlier", () => {
+    const e = life.find(e => e.t === birth + 1e12);
+    assert.equal(e.main, "1,000,000,000");
+    assert.ok(e.also.some(a => a.startsWith("999,999,999 seconds (1 s earlier)")));
+});
+
+test("events a minute apart both stay (2^24 - 1 and 2^24 minutes)", () => {
+    assert.ok(life.find(e => e.unitId === "min" && e.pattern === "ones" && e.main === "1".repeat(24)));
+    assert.ok(life.find(e => e.unitId === "min" && e.pattern === "pow2" && e.main === "1" + "0".repeat(24)));
+});

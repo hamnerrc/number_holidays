@@ -190,13 +190,20 @@ By family: prefix 487, repdigit 256, round 246, weekday 182, pow2 169, hex 134,
 ones 89, lifespan 40, nice 21. The UI copes by leading with a live countdown to the
 next event and looking years ahead.
 
-### Brainstorm queue (background)
-Each item must pass the rules above. Measure its density before asking for a rating.
-- more canonical units with real names (sidereal day? Earth rotations? these need ratings)
-- binary prefixes (kibi, mebi, gibi): 1 gibisecond = 2³⁰ s, which says the 9.5 event differently
-- prefix × 2ⁿ counts ("512 megaseconds") — not rated yet
-- events that recur on a fixed schedule instead of thinning out with age (the only
-  thing that can keep density flat)
+### Brainstorm queue: pitched 2026-11-27, waiting on ratings
+Measured per lifetime (1 h to 90 y), exact units only:
+
+| Idea | New moments/life | Examples |
+|------|------------------|----------|
+| SI × SI stacked prefixes ("femto-exasecond") | 0 | always a power of 10, so just another name for a moment we already have |
+| SI × binary stacked prefixes ("picopebiweek") | ~116 | 1 picotebiyear (1.10 y), 1 picopebiweek (21.58 y) |
+| Binary prefixes alone ("1 gibisecond") | ~0 new | another name for 2ⁿ events (1 gibisecond = 2³⁰ s) |
+| n to the n | ~19 | 9⁹ seconds (12.28 y), 8⁸ minutes (31.90 y), 5⁵ days (8.56 y) |
+| Factorials | ~23 | 12! seconds (15.18 y), 9! hours (41.40 y), 7! days (13.80 y) |
+| bᵏ as "1 followed by 0s" in base 3/5/6/7/12 | ~140 | 3¹⁹ seconds (36.83 y), 6⁷ hours (31.93 y) |
+| Every planet birthday | ~576 (6.4/yr) | your 131st Mercury birthday; plain counts, no pattern |
+
+Still to explore: events that recur on a fixed schedule instead of thinning out with age.
 
 ## 5. Scheduling (even density)
 
@@ -216,8 +223,7 @@ Each item must pass the rules above. Measure its density before asking for a rat
   already passed and what's left). Each card shows the number written the cool way, a
   line of copy you can say out loud, and a short "why it's cool".
 - **Feed:** the coming days, grouped by day, with infinite scroll.
-- **Lifetime highlights:** the biggest once-in-a-lifetime moments (1 gigasecond,
-  10,000 days, 2³⁰ seconds in binary…).
+- ~~Lifetime highlights~~: removed. Ratings explain *why* things are cool; they are not a ranking to show.
 - **Link:** the birth moment lives in the URL hash (no server, nothing stored).
 - **Add to calendar:** export .ics for one event or for the top N.
 - Remembers your birthdate in localStorage. One person only.
@@ -237,7 +243,7 @@ js/lifespans.js     famous lifespans (exact dates)
 js/engine.js        computeEvents(birth, from, to): generate, gate, merge
 js/format.js        number words, superscripts, countdowns
 js/ics.js           calendar export
-js/app.js           UI: hero countdown, today, coming up, lifetime best, recent
+js/app.js           UI: hero countdown, today, coming up, recent
 tests/              node --test (npm test)
 tools/density.js    events/day by age, using the real engine
 tools/calibrate.js  permissive sampler for rating rounds

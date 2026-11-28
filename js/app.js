@@ -144,14 +144,12 @@ function render(birth) {
     const today = life.filter(e => isToday(e, now));
     const recent = life.filter(e => !isToday(e, now) && e.t <= now && e.t > now - 2 * YEAR).slice(-6).reverse();
     const nextTimed = life.find(e => e.t > now);
-    const highlights = [...life].sort((a, b) => b.score - a.score || a.t - b.t).slice(0, 12).sort((a, b) => a.t - b.t);
 
     state = { birth, next: nextTimed, renderedAt: now };
     renderHero(nextTimed, birth);
     $("today-block").hidden = today.length === 0;
     renderList("today-list", today, now, birth);
     renderList("upcoming-list", upcoming.filter(e => e !== nextTimed).slice(0, 40), now, birth, { groupByYear: true });
-    renderList("highlight-list", highlights, now, birth);
     $("recent-block").hidden = recent.length === 0;
     renderList("recent-list", recent, now, birth);
 

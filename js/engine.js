@@ -214,24 +214,51 @@ function lifespanEvents(birth, from, to) {
 
 // ---------- merge + public API ----------
 
-// Events at the same instant (1 gigasecond = 10¹⁸ ns) collapse into the best-scoring one.
+// Duplicate times keep only the best event. "Same time" means the same clock minute
+// (1 gigasecond = 10¹⁸ ns = 10¹² ms, and 999,999,999 s is a second before it, both
+// 12:46), or the same date for all-day events. The others become "also" lines on the
+// winner. Events a minute apart (2²⁴ − 1 and 2²⁴ minutes) both stay.
+const minuteOf = t => Math.floor(t / MINUTE);
+
+function offsetNote(dt) {
+    const a = Math.abs(dt);
+    if (a < SECOND) return "";
+    const s = a < MINUTE ? `${Math.round(a / SECOND)} s` : `${Math.round(a / MINUTE)} min`;
+    return ` (${s} ${dt < 0 ? "earlier" : "later"})`;
+}
+
+function pickBest(cluster) {
+    const best = cluster.reduce((a, b) => (b.score > a.score ? b : a));
+    const also = [];
+    for (const e of cluster) {
+        if (e === best) { also.push(...e.also); continue; }
+        also.push(e.allDay ? e.headline : e.say + offsetNote(e.t - best.t), ...e.also);
+    }
+    best.also = [...new Set(also)];
+    return best;
+}
+
 function merge(events) {
     events.sort((a, b) => a.t - b.t || b.score - a.score);
     const out = [];
-    for (const e of events) {
-        const prev = out[out.length - 1];
-        if (prev && !prev.allDay && !e.allDay && Math.abs(e.t - prev.t) <= 1) {
-            if (e.score > prev.score) {
-                e.also = [...new Set([prev.say, ...prev.also, ...e.also])];
-                out[out.length - 1] = e;
-            } else {
-                prev.also = [...new Set([...prev.also, e.say, ...e.also])];
-            }
-            continue;
-        }
-        out.push(e);
+    let cluster = [];
+    const flush = () => { if (cluster.length) out.push(pickBest(cluster)); cluster = []; };
+
+    for (const e of events.filter(e => !e.allDay)) {
+        if (cluster.length && minuteOf(e.t) !== minuteOf(cluster[0].t)) flush();
+        cluster.push(e);
     }
-    return out;
+    flush();
+
+    const byDate = new Map();
+    for (const e of events.filter(e => e.allDay)) {
+        const key = new Date(e.t).toDateString();
+        if (!byDate.has(key)) byDate.set(key, []);
+        byDate.get(key).push(e);
+    }
+    for (const group of byDate.values()) out.push(pickBest(group));
+
+    return out.sort((a, b) => a.t - b.t);
 }
 
 export function computeEvents(birth, from, to) {
