@@ -1,5 +1,5 @@
 // Unit catalog. Exact, canonical units only (see PLAN.md §4).
-// Banned: anything estimated (heartbeats, breaths, lunar months, distance travelled),
+// Banned: anything estimated (heartbeats, breaths, real lunar months, distance travelled),
 // arbitrary "units" (songs, films), and Planck time (its value isn't known exactly).
 //
 // kind:
@@ -17,41 +17,41 @@ const JULIAN_YEAR = 365.25 * DAY; // used by SI-style definitions (century = 100
 const C = 299792458; // speed of light, m/s, exact by definition
 const CS_HZ = 9192631770; // caesium-133 ticks per second, exact by definition
 
-const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower"];
+const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower", "factorial"];
 const NUMERIC = ALL;
 
 export const UNITS = [
-    { id: "ns", label: "nanoseconds", kind: "exact", ms: 1e-6, factor: 0.85, patterns: ["pow2", "ones", "round", "tower"] },
-    { id: "ms", label: "milliseconds", kind: "exact", ms: 1, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit", "tower"] },
-    { id: "s", label: "seconds", kind: "exact", ms: SECOND, factor: 1, patterns: ALL },
-    { id: "min", label: "minutes", kind: "exact", ms: MINUTE, factor: 1, patterns: ALL },
-    { id: "h", label: "hours", kind: "exact", ms: HOUR, factor: 1, patterns: ALL },
-    { id: "d", label: "days", kind: "days", days: 1, factor: 1, patterns: NUMERIC },
-    { id: "wk", label: "weeks", kind: "days", days: 7, factor: 1, patterns: NUMERIC },
-    { id: "fn", label: "fortnights", kind: "days", days: 14, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit"] },
-    { id: "mo", label: "months", kind: "months", months: 1, factor: 1, patterns: NUMERIC },
-    { id: "yr", label: "years", kind: "months", months: 12, factor: 1, patterns: ["pow2", "ones", "nice"] },
+    { id: "ns", family: "second", label: "nanoseconds", kind: "exact", ms: 1e-6, factor: 0.85, patterns: ["pow2", "ones", "round", "tower"] },
+    { id: "ms", family: "second", label: "milliseconds", kind: "exact", ms: 1, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit", "tower"] },
+    { id: "s", family: "second", label: "seconds", kind: "exact", ms: SECOND, factor: 1, patterns: ALL },
+    { id: "min", family: "minute", label: "minutes", kind: "exact", ms: MINUTE, factor: 1, patterns: ALL },
+    { id: "h", family: "hour", label: "hours", kind: "exact", ms: HOUR, factor: 1, patterns: ALL },
+    { id: "d", family: "day", label: "days", kind: "days", days: 1, factor: 1, patterns: NUMERIC },
+    { id: "wk", family: "week", label: "weeks", kind: "days", days: 7, factor: 1, patterns: NUMERIC },
+    { id: "fn", family: "fortnight", label: "fortnights", kind: "days", days: 14, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit"] },
+    { id: "mo", family: "month", label: "months", kind: "months", months: 1, factor: 1, patterns: NUMERIC },
+    { id: "yr", family: "year", label: "years", kind: "months", months: 12, factor: 1, patterns: ["pow2", "ones", "nice"] },
 
-    { id: "mercury", label: "Mercury years", kind: "exact", ms: 87.9691 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
-    { id: "venus", label: "Venus years", kind: "exact", ms: 224.701 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
-    { id: "mars", label: "Mars years", kind: "exact", ms: 686.98 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
-    { id: "jupiter", label: "Jupiter years", kind: "exact", ms: 4332.59 * DAY, factor: 1, patterns: ["round", "nice"] },
-    { id: "saturn", label: "Saturn years", kind: "exact", ms: 10759.22 * DAY, factor: 1, patterns: ["round", "nice"] },
-    { id: "uranus", label: "Uranus years", kind: "exact", ms: 30688.5 * DAY, factor: 1, patterns: [] },
+    { id: "mercury", family: "mercury", label: "Mercury years", kind: "exact", ms: 87.9691 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
+    { id: "venus", family: "venus", label: "Venus years", kind: "exact", ms: 224.701 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
+    { id: "mars", family: "mars", label: "Mars years", kind: "exact", ms: 686.98 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
+    { id: "jupiter", family: "jupiter", label: "Jupiter years", kind: "exact", ms: 4332.59 * DAY, factor: 1, patterns: ["round", "nice"] },
+    { id: "saturn", family: "saturn", label: "Saturn years", kind: "exact", ms: 10759.22 * DAY, factor: 1, patterns: ["round", "nice"] },
+    { id: "uranus", family: "uranus", label: "Uranus years", kind: "exact", ms: 30688.5 * DAY, factor: 1, patterns: [] },
 
-    { id: "beat", label: "Swatch .beats", kind: "exact", ms: 86.4 * SECOND, factor: 0.85, patterns: ["pow2", "round", "repdigit", "hex"] },
-    { id: "cs", label: "caesium-133 ticks", kind: "exact", ms: SECOND / CS_HZ, factor: 0.9, patterns: ["pow2", "round"],
+    { id: "cs", family: "cs", label: "caesium-133 ticks", kind: "exact", ms: SECOND / CS_HZ, factor: 0.9, patterns: ["pow2", "round"],
         blurb: "9,192,631,770 per second" },
 
     // Light from the moment you were born: distance = age × c (c is exact).
-    { id: "light-km", label: "km", kind: "exact", ms: (1000 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
-    { id: "light-mi", label: "miles", kind: "exact", ms: (1609.344 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
-    { id: "light-au", label: "astronomical units", kind: "exact", ms: (149597870700 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
+    { id: "light-km", family: "light", label: "km", kind: "exact", ms: (1000 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
+    { id: "light-mi", family: "light", label: "miles", kind: "exact", ms: (1609.344 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
+    { id: "light-au", family: "light", label: "astronomical units", kind: "exact", ms: (149597870700 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
 ];
 
 // Planets whose every whole year is a birthday ("Happy 131st Mercury birthday").
 export const PLANETS = ["mercury", "venus", "mars", "jupiter", "saturn", "uranus"];
 
+// Rule (round 5): the base unit must be one an average person knows.
 // Prefixed units: "68 hectodays", "1 gibisecond", "333 megaseconds", "1 picopebiweek".
 // SI prefix, binary prefix, or both stacked, on each base unit. Any whole count from
 // 1 to 999 counts (above that, the next prefix takes over). SI × SI stacking is left
@@ -76,6 +76,7 @@ export const PREFIX_BASES = [
     { base: "hour", plural: "hours", ms: HOUR },
     { base: "day", plural: "days", ms: DAY, days: 1 },
     { base: "week", plural: "weeks", ms: 7 * DAY, days: 7 },
+    { base: "month", plural: "months", ms: 365.2425 * DAY / 12, months: 1 },
     { base: "year", plural: "years", ms: JULIAN_YEAR },
     { base: "decade", plural: "decades", ms: 10 * JULIAN_YEAR },
     { base: "century", plural: "centuries", ms: 100 * JULIAN_YEAR },

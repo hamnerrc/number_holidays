@@ -96,3 +96,33 @@ test("planet birthdays, power towers, and the per-day cap", () => {
 test("stacked SI×binary plain counts pass the gate", () => {
     assert.ok(life.some(e => e.pattern === "prefix" && /^\d{3}$/.test(e.main) && /(kibi|mebi|gibi|tebi|pebi|exbi)/.test(e.post) && /^(milli|micro|nano|pico|femto|atto|zepto|yocto|kilo|mega|giga)/.test(e.post)));
 });
+
+test("calendar birthdays: born 2000-01-01 (23 Tevet 5760) -> 23 Tevet each Hebrew year", async () => {
+    const { hebrewFromFixed, rdFromLocal } = await import("../js/calendars.js");
+    const heb = life.filter(e => e.unitId === "cal-Hebrew");
+    assert.ok(heb.length > 80);
+    for (const e of heb.slice(0, 20)) {
+        const h = hebrewFromFixed(rdFromLocal(e.t));
+        assert.equal(h.m, 10);
+        assert.equal(h.d, 23);
+    }
+    assert.ok(life.some(e => e.headline === "Your 1st Julian calendar birthday"));
+});
+
+test("round 5 families exist; Swatch beats are gone", () => {
+    for (const p of ["lunar", "calcount", "mixed", "word", "famous", "factorial"]) assert.ok(life.some(e => e.pattern === p), p);
+    assert.ok(life.some(e => e.headline === "You are four score years old" || e.also.includes("four score years")));
+    assert.ok(!life.some(e => /beat/.test(e.post)));
+});
+
+test("no unit dominates a day: at most one event per unit, two per family", () => {
+    const seen = new Map();
+    for (const e of life) {
+        const day = new Date(e.t).toDateString();
+        const u = `${day}|${e.unitId}`, f = `${day}|F${e.family || e.unitId}`;
+        seen.set(u, (seen.get(u) || 0) + 1);
+        seen.set(f, (seen.get(f) || 0) + 1);
+        assert.ok(seen.get(u) <= 1 && seen.get(f) <= 2, e.headline);
+        if (e.kind === "stacked") { const k = `${day}|stacked`; seen.set(k, (seen.get(k) || 0) + 1); assert.ok(seen.get(k) <= 1, e.headline); }
+    }
+});

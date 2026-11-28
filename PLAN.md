@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v2 shipped** (2026-11-27). Four calibration rounds done (§4). Open problem: density
+> Status: **v3 shipped** (2026-11-28). Five calibration rounds done (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -210,9 +210,25 @@ Density after round 4 (`tools/density.js`): 15,227 per lifetime (was 1,491).
 Per day: about 11 at age 0, 1.0 at 5, 0.4 at 20, 0.13 from 40 on. Still falls as 1/age,
 because counts are capped at 999.
 
+### Calibration round 5 (2026-11-28): research-driven candidates
+
+Deep research (`reports/Daily cool age sources.md`) plus a rating page. Results:
+- **In:** prefixed calendar months (8–9), Hebrew / tabular-Islamic / Julian birthdays (7),
+  Friday-the-13th and leap-day counts (7–8), "33 years, 33 days, 33 minutes, 33 seconds"
+  (7), "score" counts (7; "four score years"), "a myriad" (7), BADA55 (8), factorials
+  (6–7), the exact Hebrew lunar month (6), famous integers 8,675,309 / 24,601 (5–6, with
+  a factual note).
+- **Out:** counts above 999 (kept at 999), halakim, shakes, Swatch beats (removed),
+  gross, lakh/crore/oku, Maya units, moons, plain weekday counts, prefixed fortnights.
+- **New rule 12: the base unit must be one an average person knows.**
+- **New rule 13: no unit dominates.** Per day: one per unit, two per unit family,
+  one stacked-prefix name.
+
+Coverage now (`tools/coverage.js`): 68.8% of days 0–90; ~100% to age 10, ~55% after 40.
+Stacked-prefix names supply over half of it (without them: ~27%).
+
 ### Brainstorm queue
-- events that recur on a fixed schedule instead of thinning out with age (the only
-  thing that can keep density flat)
+- events that recur on a fixed schedule instead of thinning out with age
 
 ## 5. Scheduling (even density)
 
@@ -249,6 +265,7 @@ css/style.css       styles
 js/units.js         exact unit catalog + SI prefixes and prefix bases
 js/patterns.js      pattern families (pow2, ones, round, repdigit, hex, nice) + scores
 js/lifespans.js     famous lifespans (exact dates)
+js/calendars.js     Hebrew, tabular Islamic, Julian conversions (Calendrical Calculations)
 js/engine.js        computeEvents(birth, from, to): generate, gate, merge
 js/format.js        number words, superscripts, countdowns
 js/ics.js           calendar export

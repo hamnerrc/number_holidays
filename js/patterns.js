@@ -95,6 +95,19 @@ export const PATTERNS = {
             }));
     },
 
+    factorial(lo, hi) {
+        const out = [];
+        let f = 1;
+        for (let n = 1; n <= 25; n++) {
+            f *= n;
+            if (n < 5 || f < lo) continue;
+            if (f > hi) break;
+            out.push({ v: f, pattern: "factorial", main: `${n}!`, mono: false, note: "", say: `${n}!`,
+                why: `${n}! = ${groupDigits(f)}`, base: 6.5 });
+        }
+        return out;
+    },
+
     tower(lo, hi) {
         return TOWERS
             .filter(({ v }) => v >= lo && v <= hi)
@@ -117,7 +130,7 @@ export const HEX_WORDS = [
     "ABBA", "BABE", "BEAD", "BEEF", "CAFE", "DEAD", "DEAF", "DEED", "FACE", "FADE", "FEED",
     "F00D", "C0DE", "C0C0A", "D0D0", "5AFE", "BA5E", "DECAF", "ACCEDE", "BEADED",
     "DECADE", "FACADE", "DEFACE", "DEC0DE", "C0FFEE", "BA0BAB", "DEFACED",
-    "DEADBEEF", "CAFEBABE", "FEEDFACE", "BADC0FFEE",
+    "DEADBEEF", "CAFEBABE", "FEEDFACE", "BADC0FFEE", "BADA55",
 ];
 
 // Power towers / up-arrow notation, all with one repeated digit.
@@ -129,6 +142,13 @@ export const TOWERS = [
     })),
     { v: 65536, main: "2↑↑4", say: "2↑↑4", why: "2^2^2^2 = 65,536", base: 7.5 },
     { v: 7625597484987, main: "3↑↑3", say: "3↑↑3", why: "3^3^3 = 7,625,597,484,987", base: 7.5 },
+];
+
+// Famous integers, each in the one unit where it lands on a human age. The note is
+// a plain fact for people who don't know the number.
+export const FAMOUS = [
+    { v: 8675309, unit: "min", main: "8,675,309", why: "867-5309 is the phone number in Tommy Tutone's 1981 song \"867-5309/Jenny\"" },
+    { v: 24601, unit: "d", main: "24,601", why: "24601 is Jean Valjean's prisoner number in Les Misérables" },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).

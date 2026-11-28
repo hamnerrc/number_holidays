@@ -13,7 +13,9 @@
 // }
 
 import { UNITS, PREFIXES, BINARY_PREFIXES, PREFIX_BASES, PLANETS, TIME } from "./units.js";
-import { PATTERNS, TOWERS } from "./patterns.js";
+import { PATTERNS, TOWERS, FAMOUS } from "./patterns.js";
+import { rdFromLocal, localFromRd, hebrewFromFixed, hebrewBirthday, islamicFromFixed, fixedFromIslamic,
+    julianFromFixed, fixedFromJulian } from "./calendars.js";
 import { LIFESPANS } from "./lifespans.js";
 import { ordinal, groupDigits, sup } from "./format.js";
 
@@ -78,7 +80,7 @@ function numericEvents(birth, from, to) {
                 if (score < MIN_SCORE) continue;
                 const light = unit.light;
                 out.push({
-                    t, allDay: false, score, pattern: c.pattern, unitId: unit.id,
+                    t, allDay: false, score, pattern: c.pattern, unitId: unit.id, family: unit.family,
                     pre: light ? "Light from your birth is now" : "You are",
                     main: c.main, mono: c.mono, note: c.note,
                     post: light ? `${unit.label} away` : `${unit.label} old`,
@@ -117,6 +119,8 @@ const PREFIXED_UNITS = (() => {
                     plural: s.p + bp.p + base.plural,
                     ms: base.ms * mult,
                     days: base.days ? base.days * mult : null,
+                    months: base.months ? base.months * mult : null,
+                    family: YEARS_IN[base.base] ? "year" : base.base,
                     years: YEARS_IN[base.base] ? YEARS_IN[base.base] * mult : null,
                     stacked: Boolean(s.p && bp.p),
                     odd: s.e % 3 !== 0, // deci/centi/deca/hecto
@@ -155,8 +159,11 @@ function prefixedEvents(birth, from, to) {
         for (const c of counts) {
             // Whole numbers of years are ordinary birthdays, not prefix events.
             if (u.years && c.n * u.years >= 1 && isInt(c.n * u.years)) continue;
+            const months = u.months ? c.n * u.months : null;
+            if (months && isInt(months) && Math.round(months) % 12 === 0) continue;
             const days = u.days ? c.n * u.days : null;
-            const t = days && isInt(days) ? addDays(birth, Math.round(days)) : birth + c.n * u.ms;
+            const t = months && isInt(months) ? addMonths(birth, Math.round(months))
+                : days && isInt(days) ? addDays(birth, Math.round(days)) : birth + c.n * u.ms;
             if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
             // Ties between names for the same moment: smaller counts (68 hectodays over
             // 680 decadays), then standard prefixes (milli over deci), then shorter names.
@@ -166,7 +173,8 @@ function prefixedEvents(birth, from, to) {
                 - (u.odd ? 0.0005 : 0) - 0.00001 * (c.n === 1 ? u.single : u.plural).length;
             const name = c.n === 1 ? u.single : u.plural;
             out.push({
-                t, allDay: false, score, pattern: "prefix", unitId: u.single,
+                t, allDay: false, score, pattern: "prefix", unitId: u.single, family: u.family,
+                kind: u.stacked ? "stacked" : "prefix",
                 pre: "You are", main: c.main, mono: false, note: "",
                 post: `${name} old`,
                 say: `${c.say} ${name}`,
@@ -190,7 +198,7 @@ function planetBirthdays(birth, from, to) {
         for (let n = nLo; n <= nHi; n++) {
             const t = birth + n * u.ms;
             out.push({
-                t, allDay: false, score: 6.5, pattern: "planet", unitId: `${id}-birthday`,
+                t, allDay: false, score: 6.5, pattern: "planet", unitId: `${id}-birthday`, family: id,
                 pre: "Your", main: ordinal(n), mono: false, note: "",
                 post: `${planet} birthday`,
                 say: `your ${ordinal(n)} ${planet} birthday`,
@@ -222,7 +230,7 @@ function weekdayEvents(birth, from, to) {
             const isThousand = c.pattern === "round" && /^1,000/.test(c.main) && c.v >= 1000;
             const score = c.v < 1000 ? 6.5 : isThousand ? 8 : 7;
             out.push({
-                t, allDay: true, score, pattern: "weekday", unitId: `weekday-${w}`,
+                t, allDay: true, score, pattern: "weekday", unitId: `weekday-${w}`, family: "weekday",
                 pre: "Your", main: ordinal(c.v), mono: false, note: "",
                 post: WEEKDAYS[w],
                 say: `your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
@@ -243,13 +251,187 @@ function lifespanEvents(birth, from, to) {
         const t = addDays(birthDay, days);
         if (t + DAY <= from || t > to) continue;
         out.push({
-            t, allDay: true, score: 7, pattern: "lifespan", unitId: "lifespan",
+            t, allDay: true, score: 7, pattern: "lifespan", unitId: "lifespan", family: "lifespan",
             pre: "As old as", main: p.name, mono: false, note: "",
             post: "ever got",
             say: `as old as ${p.name} ever got`,
             why: `${p.born} to ${p.died}, ${groupDigits(days)} days`,
             also: [], named: false,
             headline: `As old as ${p.name} ever got`,
+        });
+    }
+    return out;
+}
+
+// ---------- calendar birthdays: Hebrew, tabular Islamic, Julian (exact arithmetic) ----------
+
+const HEBREW_MONTHS = ["", "Nisan", "Iyyar", "Sivan", "Tammuz", "Av", "Elul", "Tishri", "Marheshvan", "Kislev",
+    "Tevet", "Shevat", "Adar", "Adar II"];
+const ISLAMIC_MONTHS = ["", "Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Akhirah",
+    "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhu al-Qidah", "Dhu al-Hijjah"];
+const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December"];
+
+function calendarBirthdays(birth, from, to) {
+    const out = [];
+    const brd = rdFromLocal(birth), fromRd = rdFromLocal(from) - 2, toRd = rdFromLocal(to) + 2;
+    const push = (rd, n, cal, why) => {
+        const t = localFromRd(rd);
+        if (n < 1 || t + DAY <= from || t > to) return;
+        out.push({
+            t, allDay: true, score: 7, pattern: "calendar", unitId: `cal-${cal}`, family: "calendar",
+            pre: "Your", main: ordinal(n), mono: false, note: "", post: `${cal} birthday`,
+            say: `your ${ordinal(n)} ${cal} birthday`, why, also: [], named: false,
+            headline: `Your ${ordinal(n)} ${cal} birthday`,
+        });
+    };
+    const hb = hebrewFromFixed(brd);
+    const hWhy = `Born ${hb.d} ${HEBREW_MONTHS[hb.m]} ${hb.y} in the Hebrew calendar`;
+    for (let y = Math.max(hb.y + 1, hebrewFromFixed(fromRd).y - 1); y <= hebrewFromFixed(toRd).y + 1; y++) {
+        push(hebrewBirthday(hb, y), y - hb.y, "Hebrew", hWhy);
+    }
+    const ib = islamicFromFixed(brd);
+    const iWhy = `Born ${ib.d} ${ISLAMIC_MONTHS[ib.m]} ${ib.y} in the tabular Islamic calendar`;
+    for (let y = Math.max(ib.y + 1, islamicFromFixed(fromRd).y - 1); y <= islamicFromFixed(toRd).y + 1; y++) {
+        push(fixedFromIslamic(y, ib.m, ib.d), y - ib.y, "Islamic", iWhy);
+    }
+    const jb = julianFromFixed(brd);
+    const jWhy = `Born ${jb.d} ${MONTH_NAMES[jb.m]} ${jb.y} in the Julian calendar`;
+    for (let y = Math.max(jb.y + 1, julianFromFixed(fromRd).y - 1); y <= julianFromFixed(toRd).y + 1; y++) {
+        push(fixedFromJulian(y, jb.m, jb.d), y - jb.y, "Julian calendar", jWhy);
+    }
+    return out;
+}
+
+// ---------- lunar months: the Hebrew calendar's exact molad month ----------
+// 29 days 12 hours 793 halakim = 765,433 × 10/3 s. Unlike a real lunation, it never varies.
+const LUNAR_MONTH_MS = 765433 * 10 / 3 * SECOND;
+
+function lunarMonths(birth, from, to) {
+    const out = [];
+    const nLo = Math.max(1, Math.ceil((from - birth) / LUNAR_MONTH_MS));
+    const nHi = Math.min(MAX_COUNT, Math.floor((to - birth) / LUNAR_MONTH_MS));
+    for (let n = nLo; n <= nHi; n++) {
+        out.push({
+            t: birth + n * LUNAR_MONTH_MS, allDay: false, score: countScore(n), pattern: "lunar", unitId: "lunar",
+            family: "lunar", pre: "You are", main: String(n), mono: false, note: "", post: "lunar months old",
+            say: `${n} lunar months`, why: "1 lunar month = 29 days 12 h 44 min 3⅓ s, the Hebrew calendar's fixed month",
+            also: [], named: false, track: { unitMs: LUNAR_MONTH_MS, count: n, unit: "lunar months" },
+            headline: `You are ${n} lunar months old`,
+        });
+    }
+    return out;
+}
+
+// ---------- calendar counts: Friday the 13ths and leap days since birth ----------
+
+function calendarCounts(birth, from, to) {
+    const out = [];
+    const b = new Date(birth);
+    const birthDay = startOfDay(birth);
+    let fri = 0, leap = 0;
+    for (let y = b.getFullYear(); y <= new Date(to).getFullYear(); y++) {
+        for (let m = 0; m < 12; m++) {
+            const d13 = new Date(y, m, 13).getTime();
+            if (d13 >= birthDay && new Date(d13).getDay() === 5) {
+                fri++;
+                if (d13 + DAY > from && d13 <= to) out.push(dayCount(d13, fri, "Friday the 13th", 7));
+            }
+        }
+        const feb29 = new Date(y, 1, 29);
+        if (feb29.getMonth() === 1 && feb29.getTime() >= birthDay) {
+            leap++;
+            const t = feb29.getTime();
+            if (t + DAY > from && t <= to) out.push(dayCount(t, leap, "leap day", 7.5));
+        }
+    }
+    return out;
+}
+function dayCount(t, n, what, score) {
+    return {
+        t, allDay: true, score, pattern: "calcount", unitId: what, family: "calcount",
+        pre: "Your", main: ordinal(n), mono: false, note: "", post: what,
+        say: `your ${ordinal(n)} ${what}`, why: "", also: [], named: false,
+        headline: `Your ${ordinal(n)} ${what}`,
+    };
+}
+
+// ---------- the same number across units: "33 years, 33 days, 33 minutes, 33 seconds" ----------
+
+function mixedRepeats(birth, from, to) {
+    const out = [];
+    const variants = [
+        { max: 11, parts: ["years", "months", "days"], at: y => addDays(addMonths(birth, 13 * y), y) },
+        { max: 23, parts: ["years", "days", "hours", "minutes"], at: y => addDays(addMonths(birth, 12 * y), y) + y * HOUR + y * MINUTE },
+        { max: 59, parts: ["years", "days", "minutes", "seconds"], at: y => addDays(addMonths(birth, 12 * y), y) + y * MINUTE + y * SECOND },
+    ];
+    for (const v of variants) {
+        for (let y = 1; y <= v.max; y++) {
+            const t = v.at(y);
+            if (t < from || t > to) continue;
+            const text = v.parts.map(p => `${y} ${y === 1 ? p.slice(0, -1) : p}`).join(", ");
+            out.push({
+                t, allDay: false, score: 7, pattern: "mixed", unitId: `mixed-${v.parts.length}-${v.max}`, family: "mixed",
+                pre: "You are", main: text, mono: false, note: "", post: "old", say: text, why: "",
+                also: [], named: false, headline: `You are ${text} old`,
+            });
+        }
+    }
+    return out;
+}
+
+// ---------- counting words: "four score years", "a myriad days" ----------
+
+const SCORE_UNITS = [
+    { label: "hours", family: "hour", at: (b, n) => b + n * HOUR },
+    { label: "days", family: "day", at: (b, n) => addDays(b, n) },
+    { label: "weeks", family: "week", at: (b, n) => addDays(b, 7 * n) },
+    { label: "months", family: "month", at: (b, n) => addMonths(b, n) },
+    { label: "years", family: "year", at: (b, n) => addMonths(b, 12 * n) },
+    ...PLANETS.map(id => { const u = UNITS.find(x => x.id === id); return { label: u.label, family: id, at: (b, n) => b + n * u.ms }; }),
+];
+const NUMBER_WORDS = ["", "a", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+    "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+
+function wordEvents(birth, from, to) {
+    const out = [];
+    const push = (t, main, post, score, family, unitId, why) => {
+        if (t < from || t > to || t - birth < MIN_AGE_MS) return;
+        out.push({
+            t, allDay: false, score, pattern: "word", unitId, family, pre: "You are", main, mono: false, note: "",
+            post: `${post} old`, say: `${main} ${post}`, why, also: [], named: true,
+            headline: `You are ${main} ${post} old`,
+        });
+    };
+    for (const u of SCORE_UNITS) {
+        for (let n = 1; n <= 19; n++) {
+            const main = n === 1 ? "a score of" : `${NUMBER_WORDS[n]} score`;
+            push(u.at(birth, 20 * n), main, u.label, n === 1 || n === 4 ? 7.5 : 7, u.family, `score-${u.label}`,
+                "1 score = 20");
+        }
+    }
+    for (const u of [{ label: "seconds", family: "second", ms: SECOND }, { label: "minutes", family: "minute", ms: MINUTE },
+        { label: "hours", family: "hour", ms: HOUR }]) {
+        push(birth + 1e4 * u.ms, "a myriad", u.label, 7.5, u.family, `myriad-${u.label}`, "1 myriad = 10,000");
+    }
+    push(addDays(birth, 1e4), "a myriad", "days", 7.5, "day", "myriad-days", "1 myriad = 10,000");
+    return out;
+}
+
+// ---------- famous integers ----------
+
+function famousEvents(birth, from, to) {
+    const out = [];
+    for (const f of FAMOUS) {
+        const unit = UNITS.find(u => u.id === f.unit);
+        const t = unitTime(unit, birth, f.v);
+        if (t < from || t > to) continue;
+        out.push({
+            t, allDay: false, score: 6.5, pattern: "famous", unitId: `famous-${f.v}`, family: unit.family,
+            pre: "You are", main: f.main, mono: false, note: "", post: `${unit.label} old`,
+            say: `${f.main} ${unit.label}`, why: f.why, also: [], named: false,
+            track: { unitMs: unitApproxMs(unit), count: f.v, unit: unit.label },
+            headline: `You are ${f.main} ${unit.label} old`,
         });
     }
     return out;
@@ -313,7 +495,10 @@ function merge(events) {
     return out.sort((a, b) => a.t - b.t);
 }
 
-// Keep the DAY_CAP best events on each local day.
+// Keep the DAY_CAP best events on each local day, with no unit dominating:
+// at most one per unit and two per unit family (seconds, days, Mars, calendars…) a day,
+// and at most one stacked-prefix name ("321 rontoyobicenturies") a day.
+const PER_UNIT = 1, PER_FAMILY = 2, PER_KIND = { stacked: 1, prefix: 3 };
 function capPerDay(events) {
     const byDay = new Map();
     for (const e of events) {
@@ -323,7 +508,19 @@ function capPerDay(events) {
     }
     const keep = new Set();
     for (const list of byDay.values()) {
-        [...list].sort((a, b) => b.score - a.score || a.t - b.t).slice(0, DAY_CAP).forEach(e => keep.add(e));
+        const units = new Map(), fams = new Map(), kinds = new Map();
+        let n = 0;
+        for (const e of [...list].sort((a, b) => b.score - a.score || a.t - b.t)) {
+            if (n >= DAY_CAP) break;
+            const fam = e.family || e.unitId;
+            if ((units.get(e.unitId) || 0) >= PER_UNIT || (fams.get(fam) || 0) >= PER_FAMILY) continue;
+            if (e.kind && (kinds.get(e.kind) || 0) >= PER_KIND[e.kind]) continue;
+            if (e.kind) kinds.set(e.kind, (kinds.get(e.kind) || 0) + 1);
+            units.set(e.unitId, (units.get(e.unitId) || 0) + 1);
+            fams.set(fam, (fams.get(fam) || 0) + 1);
+            keep.add(e);
+            n++;
+        }
     }
     return events.filter(e => keep.has(e));
 }
@@ -340,6 +537,12 @@ export function computeEvents(birth, from, to) {
         ...planetBirthdays(birth, dayFrom, dayTo),
         ...weekdayEvents(birth, dayFrom, dayTo),
         ...lifespanEvents(birth, dayFrom, dayTo),
+        ...calendarBirthdays(birth, dayFrom, dayTo),
+        ...lunarMonths(birth, dayFrom, dayTo),
+        ...calendarCounts(birth, dayFrom, dayTo),
+        ...mixedRepeats(birth, dayFrom, dayTo),
+        ...wordEvents(birth, dayFrom, dayTo),
+        ...famousEvents(birth, dayFrom, dayTo),
     ]));
     return all.filter(e => (e.allDay ? e.t + DAY > from : e.t >= from) && e.t <= to);
 }
