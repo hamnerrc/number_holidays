@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v5 shipped** (2026-11-28). Six calibration rounds plus the round 7 rarity rule (§4). Open problem: density
+> Status: **v6 shipped** (2026-11-28). Six calibration rounds plus the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -261,6 +261,25 @@ fewer days of higher quality, and slowly build the site out with hundreds of rar
 - Coverage: 69.0% → 55.2% of days. Without stacked plain counts it would be ~19%, so the
   plan now is to add many rare, high-quality things rather than fill days. `tools/frequency.js`
   lists any series that still repeats within 28 days.
+
+### Round 8 rule (2026-11-28): share caps
+
+"You should be stricter… something like given N different units, each unit should take up
+no more than (2·1/N)% of the holidays."
+
+- A per-unit cap alone doesn't work: prefix combos make units for free (284 distinct units
+  shown, ~250 of them prefixed; the biggest is 3.7% but together they were 92%), and each new
+  prefixed unit would raise N and loosen everyone's cap. So the rule runs at two levels:
+  **groups** (what feels like the same kind of holiday: binary, round numbers, expressions,
+  hex words, prefix names, stacked prefix names, planets, other calendars, sky, calendar
+  counts, number words, repeats, lifespans) and **units** inside each group.
+- In each year of life, with K groups present, no group exceeds 2/K of that year's holidays;
+  inside a group of N units, no unit exceeds 2/N of the group's (`SHARE_FACTOR = 2`). The
+  total is the largest T with T = Σ min(cᵢ, 2T/K), so the amount of filler is set by the
+  variety of rare things: every new kind of rare holiday lets more through.
+- Inside a capped group: nicer first (half-point quality tiers), ties spread evenly through
+  the year, at least one slot per unit. "1 gigasecond" always survives.
+- Result (born 1990): ~25–36 holidays a year for adults, 8.8% of days.
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

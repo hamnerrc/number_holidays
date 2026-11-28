@@ -716,29 +716,142 @@ function capPerDay(events) {
     return events.filter(e => keep.has(e));
 }
 
+// ---------- share caps (round 8): no kind of holiday and no unit takes over ----------
+// Holidays are sorted into groups by what makes them feel the same. In each year of life,
+// with K groups present, no group may be more than SHARE_FACTOR/K of that year's holidays;
+// inside a group with N units, no unit more than SHARE_FACTOR/N of the group's. So the
+// total is set by the variety of rare things, and adding new kinds lets more through.
+export const SHARE_FACTOR = 2;
+const GROUP_OF = {
+    pow2: "binary", ones: "binary",
+    round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "round numbers",
+    power: "expressions", tower: "expressions", factorial: "expressions",
+    hex: "hex words",
+    prefix: "prefix names", stacked: "stacked prefix names", "stacked-plain": "stacked prefix names",
+    planet: "planets",
+    calendar: "other calendars", lunar: "other calendars",
+    lived: "sky", parsec: "sky", spin: "sky",
+    calcount: "calendar counts", weekday: "calendar counts", coincidence: "calendar counts",
+    word: "number words", mixed: "repeats", lifespan: "lifespans",
+};
+export const groupOf = e => GROUP_OF[e.kind || e.pattern] || e.pattern;
+
+// Largest T with T = Σ min(cᵢ, F·T/n): the most holidays such that none of the n parts
+// is over F/n of them.
+function fairShares(counts) {
+    const n = counts.length;
+    let T = counts.reduce((a, c) => a + c, 0);
+    for (let i = 0; i < 500; i++) {
+        const t = counts.reduce((a, c) => a + Math.min(c, (SHARE_FACTOR * T) / n), 0);
+        if (T - t < 1e-9) break;
+        T = t;
+    }
+    return counts.map(c => Math.min(c, (SHARE_FACTOR * T) / n));
+}
+// Whole-number allowances that add up to (at most) `total`, largest remainders first.
+function allot(counts, total = Infinity) {
+    let real = fairShares(counts);
+    const sum = real.reduce((a, c) => a + c, 0);
+    if (sum > total) real = real.map(x => (x * total) / sum);
+    const target = Math.min(Math.round(Math.min(sum, total) + 1e-9), counts.reduce((a, c) => a + c, 0));
+    const out = real.map(Math.floor);
+    let left = target - out.reduce((a, c) => a + c, 0);
+    const order = real.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]);
+    for (const [, i] of order) { if (left <= 0) break; if (out[i] < counts[i]) { out[i]++; left--; } }
+    return out;
+}
+// Van der Corput order of 0…n−1: taking the first k of it spreads k picks evenly.
+function spreadOrder(n) {
+    const order = [], seen = new Set();
+    let bits = 0;
+    while (2 ** bits < n) bits++;
+    for (let i = 0; i < 2 ** bits && order.length < n; i++) {
+        let r = 0;
+        for (let b = 0; b < bits; b++) if (i & (1 << b)) r += 2 ** (bits - 1 - b);
+        const p = Math.floor((r / 2 ** bits) * n);
+        if (!seen.has(p)) { seen.add(p); order.push(p); }
+    }
+    for (let p = 0; p < n; p++) if (!seen.has(p)) order.push(p);
+    return order;
+}
+// Keep q of a group's holidays: nicer ones first (by half-point of quality); within a tier,
+// spread evenly through the year; no unit over its fair share (at least one each).
+function pickGroup(list, q) {
+    if (q >= list.length) return list;
+    const units = [...groupMap(list, e => e.unitId)];
+    const real = fairShares(units.map(([, u]) => u.length));
+    const sum = real.reduce((a, c) => a + c, 0);
+    const cap = new Map(units.map(([id], k) => [id, Math.max(1, Math.ceil(real[k] * Math.min(1, q / sum) - 1e-9))]));
+    const used = new Map();
+    const tier = e => Math.floor(e.score * 2);
+    const tiers = [...groupMap(list, tier)].sort((a, b) => b[0] - a[0]);
+    const out = [];
+    for (const [, evs] of tiers) {
+        const byTime = [...evs].sort((a, b) => a.t - b.t);
+        for (const k of spreadOrder(byTime.length)) {
+            if (out.length >= q) return out;
+            const e = byTime[k], n = used.get(e.unitId) || 0;
+            if (n >= cap.get(e.unitId)) continue;
+            used.set(e.unitId, n + 1);
+            out.push(e);
+        }
+    }
+    return out;
+}
+const groupMap = (xs, f) => {
+    const m = new Map();
+    for (const x of xs) { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+    return m;
+};
+function capShares(events) {
+    const groups = [...groupMap(events, groupOf).values()];
+    const gq = allot(groups.map(g => g.length));
+    const out = [];
+    groups.forEach((g, i) => out.push(...pickGroup(g, gq[i])));
+    return out.sort((a, b) => a.t - b.t);
+}
+
+function candidates(birth, from, to) {
+    return capPerDay(merge([
+        ...numericEvents(birth, from, to),
+        ...prefixedEvents(birth, from, to),
+        ...planetBirthdays(birth, from, to),
+        ...weekdayEvents(birth, from, to),
+        ...lifespanEvents(birth, from, to),
+        ...calendarBirthdays(birth, from, to),
+        ...lunarMonths(birth, from, to),
+        ...calendarCounts(birth, from, to),
+        ...mixedRepeats(birth, from, to),
+        ...wordEvents(birth, from, to),
+        ...famousEvents(birth, from, to),
+        ...livedEvents(birth, from, to),
+        ...calendarCoincidences(birth, from, to),
+        ...parsecsAndSpins(birth, from, to),
+    ]));
+}
+
+// One year of life, from the local day of one birthday to the next, decided as a whole so
+// the answer never depends on which window is being shown.
+const yearCache = new Map();
+const yearStart = (birth, y) => (y === 0 ? birth : startOfDay(addMonths(birth, 12 * y)));
+function lifeYear(birth, y) {
+    const key = `${birth}/${y}`;
+    if (!yearCache.has(key)) {
+        if (yearCache.size > 400) yearCache.clear();
+        const a = yearStart(birth, y), z = yearStart(birth, y + 1);
+        yearCache.set(key, capShares(candidates(birth, a, z).filter(e => e.t >= a && e.t < z)));
+    }
+    return yearCache.get(key);
+}
+
 export function computeEvents(birth, from, to) {
     from = Math.max(from, birth);
     if (to <= from) return [];
-    // Work in whole local days so the per-day cap sees every candidate of a day.
-    const dayFrom = Math.max(birth, startOfDay(from));
-    const dayTo = addDays(startOfDay(to), 1);
-    const all = capPerDay(merge([
-        ...numericEvents(birth, dayFrom, dayTo),
-        ...prefixedEvents(birth, dayFrom, dayTo),
-        ...planetBirthdays(birth, dayFrom, dayTo),
-        ...weekdayEvents(birth, dayFrom, dayTo),
-        ...lifespanEvents(birth, dayFrom, dayTo),
-        ...calendarBirthdays(birth, dayFrom, dayTo),
-        ...lunarMonths(birth, dayFrom, dayTo),
-        ...calendarCounts(birth, dayFrom, dayTo),
-        ...mixedRepeats(birth, dayFrom, dayTo),
-        ...wordEvents(birth, dayFrom, dayTo),
-        ...famousEvents(birth, dayFrom, dayTo),
-        ...livedEvents(birth, dayFrom, dayTo),
-        ...calendarCoincidences(birth, dayFrom, dayTo),
-        ...parsecsAndSpins(birth, dayFrom, dayTo),
-    ]));
-    return all.filter(e => (e.allDay ? e.t + DAY > from : e.t >= from) && e.t <= to);
+    const out = [];
+    let y = Math.max(0, Math.floor((from - birth) / (366 * DAY)) - 1);
+    while (yearStart(birth, y + 1) <= from) y++;
+    for (; yearStart(birth, y) <= to; y++) out.push(...lifeYear(birth, y));
+    return out.filter(e => (e.allDay ? e.t + DAY > from : e.t >= from) && e.t <= to);
 }
 
 export const ageYears = (birth, t) => (t - birth) / (365.2425 * DAY);

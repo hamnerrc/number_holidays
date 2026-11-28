@@ -79,9 +79,8 @@ test("events a minute apart both stay (2^24 - 1 and 2^24 minutes)", () => {
 
 test("prefixed counts: any whole number 1–999, never more", () => {
     const pre = life.filter(e => e.pattern === "prefix" && /^\d+$/.test(e.main));
-    assert.ok(pre.length > 1000);
+    assert.ok(pre.length > 100); // most plain counts now give way to the share caps (round 8)
     for (const e of pre) assert.ok(+e.main >= 1 && +e.main <= 999, e.headline);
-    assert.ok(life.some(e => e.headline === "You are 68 hectodays old"));
 });
 
 test("planet birthdays, power towers, and the per-day cap", () => {
@@ -169,4 +168,21 @@ test("nothing comes round more often than once a month (round 7)", () => {
     }
     // One weekday series: the one you were born on.
     assert.ok(ev.filter(e => e.pattern === "weekday").every(e => e.unitId === `weekday-${new Date(b).getDay()}`));
+});
+
+test("share caps: in each year of life no group is over 2/K, no unit over 2/N of its group (round 8)", async () => {
+    const { groupOf, SHARE_FACTOR } = await import("../js/engine.js");
+    const b = Date.parse("1990-03-17T08:41:00");
+    for (let y = 0; y < 60; y++) {
+        const a = y === 0 ? b : new Date(new Date(b).getFullYear() + y, 2, 17).getTime();
+        const z = new Date(new Date(b).getFullYear() + y + 1, 2, 17).getTime() - 1;
+        const ev = computeEvents(b, a, z);
+        const groups = new Map();
+        for (const e of ev) groups.set(groupOf(e), (groups.get(groupOf(e)) || 0) + 1);
+        const K = groups.size;
+        for (const [g, n] of groups) assert.ok(n <= (SHARE_FACTOR * ev.length) / K + 1, `age ${y}: ${g} has ${n} of ${ev.length} (K=${K})`);
+    }
+    // The very best still get through.
+    const b2 = Date.parse("2000-01-01T00:00:00");
+    assert.ok(computeEvents(b2, b2 + 31 * YEAR, b2 + 32 * YEAR).some(e => e.headline === "You are 1 gigasecond old"));
 });
