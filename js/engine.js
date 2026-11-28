@@ -16,7 +16,7 @@ import { UNITS, PREFIXES, BINARY_PREFIXES, PREFIX_BASES, PLANETS, TIME } from ".
 import { PATTERNS, TOWERS, FAMOUS } from "./patterns.js";
 import { fullMoonsBetween, seasons } from "./astro.js";
 import { rdFromLocal, localFromRd, hebrewFromFixed, hebrewBirthday, islamicFromFixed, fixedFromIslamic,
- } from "./calendars.js";
+    fixedFromHebrew, chineseNewYear, ZODIAC_ANIMALS, ZODIAC_ELEMENTS } from "./calendars.js";
 import { LIFESPANS } from "./lifespans.js";
 import { ordinal, groupDigits, sup } from "./format.js";
 
@@ -249,7 +249,8 @@ function prefixedEvents(birth, from, to) {
             out.push({
                 t, allDay: false, score, pattern: "prefix", unitId: u.single, family: u.family,
                 // Stacked prefix + an uninteresting count is the "unit-maxxing" kind: one a day.
-                kind: u.stacked ? (c.base <= 6 ? "stacked-plain" : "stacked") : "prefix",
+                // Round 9: interesting counts (1, 69, 300, 333, towers) are their own kind and group.
+                kind: c.base > 6 ? (u.stacked ? "stacked" : "prefix-nice") : u.stacked ? "stacked-plain" : "prefix",
                 pre: "You are", main: c.main, mono: false, note: "",
                 post: `${name} old`,
                 say: `${c.say} ${name}`,
@@ -271,6 +272,8 @@ function planetBirthdays(birth, from, to) {
         const nLo = Math.max(1, Math.ceil((from - birth) / u.ms));
         const nHi = Math.floor((to - birth) / u.ms);
         for (let n = nLo; n <= nHi; n++) {
+            // Round 9: Mercury (every 88 days) only at nice counts: 1st, 50th, 150th, 222nd, 69th.
+            if (id === "mercury" && !(n === 1 || n === 69 || countRank(n) > 0 || (n >= 100 && n % 50 === 0))) continue;
             const t = afterExact(birth, n * u.ms);
             out.push({
                 t, allDay: false, score: 6.5, pattern: "planet", unitId: `${id}-birthday`, family: id,
@@ -627,6 +630,209 @@ function parsecsAndSpins(birth, from, to) {
     return out;
 }
 
+
+// ---------- round 9: birthday coincidences, stars, π, hex-years, the zodiac ----------
+
+const BODIES = ["mercury", "venus", "mars", "jupiter", "saturn", "uranus"].map(id => {
+    const u = UNITS.find(x => x.id === id);
+    return { id, name: u.label.replace(" years", ""), at: n => afterExact(u0, n * u.ms), ms: u.ms };
+});
+let u0 = 0; // birth, for BODIES.at (set per call)
+const dateKey = t => new Date(t).toDateString();
+const earthBirthdays = (birth, from, to) => {
+    const out = [];
+    for (let n = Math.max(1, Math.floor((from - birth) / (366 * DAY))); ; n++) {
+        const t = addMonths(birth, 12 * n);
+        if (t > to + DAY) break;
+        if (startOfDay(t) + DAY > from) out.push({ n, t });
+    }
+    return out;
+};
+const allDayEvent = (t, pattern, unitId, family, pre, main, post, why, score, headline) => ({
+    t: startOfDay(t), allDay: true, score, pattern, unitId, family, pre, main, mono: false, note: "", post,
+    say: headline, why, also: [], named: false, headline,
+});
+
+function birthdayCoincidences(birth, from, to) {
+    const out = [];
+    u0 = birth;
+    const inWindow = t => startOfDay(t) + DAY > from && startOfDay(t) <= to;
+    // Two birthdays on one day: Earth's and the planets', every count.
+    const byDate = new Map();
+    const add = (body, n, t) => { const k = dateKey(t); if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push({ body, n, t }); };
+    for (const { n, t } of earthBirthdays(birth, from, to)) add(null, n, t);
+    for (const b of BODIES) {
+        for (let n = Math.max(1, Math.floor((from - birth) / b.ms) - 1); ; n++) {
+            const t = b.at(n);
+            if (t > to + DAY) break;
+            if (inWindow(t)) add(b, n, t);
+        }
+    }
+    for (const list of byDate.values()) {
+        if (list.length < 2) continue;
+        const earth = list.find(x => !x.body), planets = list.filter(x => x.body);
+        const names = planets.map(x => `${ordinal(x.n)} ${x.body.name} birthday`);
+        const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+        const headline = earth
+            ? `Your ${ordinal(earth.n)} birthday is also your ${joined}`
+            : `Your ${joined} are on the same day`;
+        out.push(allDayEvent(list[0].t, "double", "two-birthdays", "double",
+            earth ? `Your ${ordinal(earth.n)} birthday is also your` : "Your", joined, earth ? "" : "are on the same day",
+            "", 7, headline));
+    }
+    // A full moon on your birthday; a Friday the 13th birthday; real birthdays for leap-day babies.
+    const bd = new Date(birth);
+    const moons = fullMoonsBetween(from - DAY, to + DAY);
+    for (const { n, t } of earthBirthdays(birth, from, to)) {
+        const m = moons.find(x => dateKey(x) === dateKey(t));
+        if (m && m >= from && m <= to) {
+            out.push({
+                t: m, allDay: false, score: 7, pattern: "moonbday", unitId: "full-moon-birthday", family: "moon",
+                pre: "A full moon on your", main: ordinal(n), mono: false, note: "", post: "birthday",
+                say: `a full moon on your ${ordinal(n)} birthday`, why: "", also: [], named: false,
+                headline: `A full moon on your ${ordinal(n)} birthday`,
+            });
+        }
+        const d = new Date(t);
+        if (bd.getDate() === 13 && d.getDate() === 13 && d.getDay() === 5 && inWindow(t)) {
+            out.push(allDayEvent(t, "fri13bday", "friday-13th-birthday", "fri13", `Your ${ordinal(n)} birthday is`,
+                "a Friday the 13th", "", "", 8.5, `Your ${ordinal(n)} birthday is a Friday the 13th`));
+        }
+    }
+    if (bd.getMonth() === 1 && bd.getDate() === 29) {
+        let n = 0;
+        for (let y = bd.getFullYear() + 1; y <= new Date(to).getFullYear(); y++) {
+            const f = new Date(y, 1, 29);
+            if (f.getMonth() !== 1) continue;
+            n++;
+            if (inWindow(f.getTime())) {
+                out.push(allDayEvent(f.getTime(), "leapling", "leap-birthday", "leapling", "Your", ordinal(n), "real birthday",
+                    "Born on 29 February, a date most years don't have", 8, `Your ${ordinal(n)} real birthday`));
+            }
+        }
+    }
+    // Holidays with moving dates that land on your birthday.
+    for (const { n, t } of earthBirthdays(birth, from, to)) {
+        if (!inWindow(t)) continue;
+        const d = new Date(t), y = d.getFullYear();
+        for (const h of holidaysOf(y)) {
+            if (h.m !== d.getMonth() + 1 || h.d !== d.getDate()) continue;
+            out.push(allDayEvent(t, "holiday", `holiday-${h.name}`, "holiday", `Your ${ordinal(n)} birthday is on`, h.name, "",
+                h.why, 6.5, `Your ${ordinal(n)} birthday is on ${h.name}`));
+        }
+    }
+    return out;
+}
+
+// Gregorian Easter (anonymous computus).
+function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return { m: month, d: day };
+}
+const nthWeekday = (y, month, weekday, n) => { // n-th weekday (0 = Sunday) of month (1–12)
+    const first = new Date(y, month - 1, 1).getDay();
+    return { m: month, d: 1 + ((weekday - first + 7) % 7) + 7 * (n - 1) };
+};
+const fromRd = rd => { const d = new Date(localFromRd(rd)); return { m: d.getMonth() + 1, d: d.getDate() }; };
+const holidayCache = new Map();
+function holidaysOf(y) {
+    if (holidayCache.has(y)) return holidayCache.get(y);
+    const heb = "It begins at sunset the evening before";
+    const list = [
+        { name: "Easter", ...easter(y), why: "Easter's date moves each year (the first Sunday after the spring full moon, by the church's fixed rule)" },
+        { name: "Chinese New Year", ...chineseNewYear(y), why: "Chinese New Year falls on a new moon between 21 January and 20 February" },
+        { name: "Passover", ...fromRd(fixedFromHebrew(y + 3760, 1, 15)), why: heb },
+        { name: "Rosh Hashanah", ...fromRd(fixedFromHebrew(y + 3761, 7, 1)), why: heb },
+        { name: "Hanukkah", ...fromRd(fixedFromHebrew(y + 3761, 9, 25)), why: `The first day of Hanukkah. ${heb}` },
+        { name: "Thanksgiving", ...nthWeekday(y, 11, 4, 4), why: "Thanksgiving in the US is the fourth Thursday of November" },
+        { name: "Mother's Day", ...nthWeekday(y, 5, 0, 2), why: "Mother's Day in the US is the second Sunday of May" },
+        { name: "Father's Day", ...nthWeekday(y, 6, 0, 3), why: "Father's Day in the US is the third Sunday of June" },
+    ];
+    holidayCache.set(y, list);
+    return list;
+}
+
+// Light from your birth reaches the best-known stars. Distances from parallax:
+// Proxima Centauri (Gaia DR3, 768.07 mas) to about ±3 hours; Sirius (Hipparcos, 379.21 mas)
+// to about ±2 weeks, so both are shown as days.
+const STARS = [
+    { name: "Proxima Centauri", ly: 4.2465, what: "the nearest star", why: "4.2465 light-years away, measured to within a few hours of light travel" },
+    { name: "Sirius", ly: 8.601, what: "the brightest star in the night sky", why: "8.60 light-years away, measured to within about two weeks of light travel" },
+];
+// π as an age: π years, π decades (decades of Julian years, like every prefixed decade).
+const CONSTANT_AGES = [
+    { years: Math.PI, main: "π", post: "years old", why: "π = 3.14159…" },
+    { years: 10 * Math.PI, main: "π", post: "decades old", why: "π decades = 31.4159… years" },
+];
+
+function roundNineMisc(birth, from, to) {
+    const out = [];
+    const inWindow = t => startOfDay(t) + DAY > from && startOfDay(t) <= to;
+    for (const s of STARS) {
+        const t = afterExact(birth, s.ly * JULIAN_YEAR);
+        if (inWindow(t)) out.push(allDayEvent(t, "star", `star-${s.name}`, "light", "Light from your birth reaches",
+            s.name, s.what, s.why, 6.5, `Light from your birth reaches ${s.name}, ${s.what}`));
+    }
+    for (const c of CONSTANT_AGES) {
+        const t = afterExact(birth, c.years * JULIAN_YEAR);
+        if (t >= from && t <= to) out.push({
+            t, allDay: false, score: 7, pattern: "constant", unitId: `pi-${c.post}`, family: "constant",
+            pre: "You are", main: c.main, mono: false, note: "", post: c.post, say: `${c.main} ${c.post.replace(" old", "")}`,
+            why: c.why, also: [], named: false, headline: `You are ${c.main} ${c.post}`,
+        });
+    }
+    // Hex-years: 16, 32, 48, 64, 80, 96 are 10, 20, 30, 40, 50, 60 in hexadecimal.
+    for (let k = 1; k <= 6; k++) {
+        const t = addMonths(birth, 12 * 16 * k);
+        if (t < from || t > to) continue;
+        const hex = (16 * k).toString(16);
+        out.push({
+            t, allDay: false, score: 6.5, pattern: "hexage", unitId: "hex-years", family: "hex",
+            pre: "You are", main: hex, mono: true, note: "", post: "hex-years old", say: `${hex} hex-years`,
+            why: `${16 * k} written in hexadecimal is ${hex}`, also: [], named: false,
+            headline: `You are ${hex} hex-years old`,
+        });
+    }
+    // Half your life in each century (born before 2000).
+    const c2000 = new Date(2000, 0, 1).getTime();
+    if (birth < c2000) {
+        const t = c2000 + (c2000 - birth);
+        if (t >= from && t <= to) out.push({
+            t, allDay: false, score: 6.5, pattern: "century", unitId: "half-century-life", family: "century",
+            pre: "You've now lived as long in the", main: "2000s", mono: false, note: "", post: "as in the 1900s",
+            say: "as long in the 2000s as in the 1900s", why: "", also: [], named: false,
+            headline: "You've now lived as long in the 2000s as in the 1900s",
+        });
+    }
+    return out;
+}
+
+// Your Chinese zodiac year returns every 12 years; the same element and animal every 60.
+function zodiacEvents(birth, from, to) {
+    const out = [];
+    const b = new Date(birth), by = b.getFullYear();
+    const ny = chineseNewYear(by);
+    const bornBefore = b.getMonth() + 1 < ny.m || (b.getMonth() + 1 === ny.m && b.getDate() < ny.d);
+    const zy = bornBefore ? by - 1 : by;
+    const animal = ZODIAC_ANIMALS[(((zy - 4) % 12) + 12) % 12], element = ZODIAC_ELEMENTS[(((zy - 4) % 10) + 10) % 10];
+    const why = `Each Chinese year has one of 12 animals, in turn; with 5 elements they make a 60-year cycle. ` +
+        `You were born in a Year of the ${animal} (${element} ${animal}).`;
+    for (let k = 1; zy + 12 * k <= new Date(to).getFullYear(); k++) {
+        const y = zy + 12 * k, d = chineseNewYear(y), t = new Date(y, d.m - 1, d.d).getTime();
+        if (t + DAY <= from || t > to) continue;
+        const full = k % 5 === 0;
+        out.push(allDayEvent(t, "zodiac", "zodiac", "zodiac",
+            full ? `A ${element} ${animal} year begins, like your birth year:` : `The Year of the ${animal} begins,`,
+            full ? `${12 * k} years` : `your ${ordinal(k + 1)}`, full ? "a full 60-year cycle" : "", why, full ? 7 : 6.5,
+            full ? `A ${element} ${animal} year begins: a full 60-year cycle since your birth year`
+                : `The Year of the ${animal} begins, your ${ordinal(k + 1)}`));
+    }
+    return out;
+}
+
 // ---------- merge + public API ----------
 
 // Duplicate times keep only the best event. "Same time" means the same clock minute
@@ -689,7 +895,7 @@ function merge(events) {
 // at most one per unit and two per unit family (seconds, days, Mars, calendars…) a day,
 // and at most one stacked-prefix name with an uninteresting count ("321 rontoyobicenturies")
 // a day. Stacked names with an interesting count (1, 69, 444, 300) aren't limited by kind.
-const PER_UNIT = 1, PER_FAMILY = 2, PER_KIND = { "stacked-plain": 1, stacked: Infinity, prefix: 3 };
+const PER_UNIT = 1, PER_FAMILY = 2, PER_KIND = { "stacked-plain": 1, stacked: Infinity, prefix: 3, "prefix-nice": 3 };
 function capPerDay(events) {
     const byDay = new Map();
     for (const e of events) {
@@ -721,17 +927,21 @@ function capPerDay(events) {
 // with K groups present, no group may be more than SHARE_FACTOR/K of that year's holidays;
 // inside a group with N units, no unit more than SHARE_FACTOR/N of the group's. So the
 // total is set by the variety of rare things, and adding new kinds lets more through.
-export const SHARE_FACTOR = 2;
+export const SHARE_FACTOR = 1.5; // round 9: stricter (was 2)
 const GROUP_OF = {
     pow2: "binary", ones: "binary",
     round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "round numbers",
     power: "expressions", tower: "expressions", factorial: "expressions",
     hex: "hex words",
-    prefix: "prefix names", stacked: "stacked prefix names", "stacked-plain": "stacked prefix names",
+    prefix: "prefix names", "stacked-plain": "stacked prefix names",
+    "prefix-nice": "prefix names, interesting count", stacked: "prefix names, interesting count",
     planet: "planets",
     calendar: "other calendars", lunar: "other calendars",
-    lived: "sky", parsec: "sky", spin: "sky",
-    calcount: "calendar counts", weekday: "calendar counts", coincidence: "calendar counts",
+    lived: "sky", parsec: "sky", spin: "sky", star: "sky",
+    calcount: "calendar counts", weekday: "calendar counts", century: "calendar counts",
+    coincidence: "coincidences", double: "coincidences", moonbday: "coincidences", fri13bday: "coincidences",
+    holiday: "coincidences", leapling: "coincidences",
+    zodiac: "other calendars", constant: "expressions", hexage: "hex words",
     word: "number words", mixed: "repeats", lifespan: "lifespans",
 };
 export const groupOf = e => GROUP_OF[e.kind || e.pattern] || e.pattern;
@@ -811,7 +1021,8 @@ function capShares(events) {
     return out.sort((a, b) => a.t - b.t);
 }
 
-function candidates(birth, from, to) {
+// Everything before the share caps (exported for tests of naming and merging).
+export function candidates(birth, from, to) {
     return capPerDay(merge([
         ...numericEvents(birth, from, to),
         ...prefixedEvents(birth, from, to),
@@ -827,6 +1038,9 @@ function candidates(birth, from, to) {
         ...livedEvents(birth, from, to),
         ...calendarCoincidences(birth, from, to),
         ...parsecsAndSpins(birth, from, to),
+        ...birthdayCoincidences(birth, from, to),
+        ...roundNineMisc(birth, from, to),
+        ...zodiacEvents(birth, from, to),
     ]));
 }
 

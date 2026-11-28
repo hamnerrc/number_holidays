@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v6 shipped** (2026-11-28). Six calibration rounds plus the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v7 shipped** (2026-11-28). Calibration rounds 1–6 and 9, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -280,6 +280,25 @@ no more than (2·1/N)% of the holidays."
 - Inside a capped group: nicer first (half-point quality tiers), ties spread evenly through
   the year, at least one slot per unit. "1 gigasecond" always survives.
 - Result (born 1990): ~25–36 holidays a year for adults, 8.8% of days.
+
+### Calibration round 9 (2026-11-28): rare ideas
+
+- **In:** Friday-the-13th birthday (9, "that would be so crazy to see"; only for the 13th-born),
+  real birthdays for leap-day babies (8), a full moon on your birthday (7, "nice and simple"),
+  π decades (7) and π years, two birthdays on one day (6, "really cool"; Earth and planets,
+  every count), light reaching Proxima Centauri and Sirius (6; "only the most commonly known"),
+  525,600 minutes (6), hex-years (6; "it should say 30 hex-years"), half your life in each
+  century (6), Chinese zodiac returns (6, with a short explanation), birthday on a holiday
+  (6; "might as well do it for other holidays too": Easter, Chinese New Year, Passover, Rosh
+  Hashanah, Hanukkah, US Thanksgiving, Mother's Day, Father's Day).
+- **Out:** same Moon phase as your birth (3, "too arduous to say and think about"), Vega (4),
+  π × 10⁸ seconds (4, "the 10⁸ makes it too weird"), New Year's Day counts (2, "the same as
+  birthdays"), decades lived in (2, "too boring"), 1,001 nights (0), time-before-you gaps (0).
+- **Decisions:** share factor 1.5 (was 2); prefix names with an interesting count are their
+  own group; Mercury birthdays only at nice counts (1st, 69th, round, repdigit, multiples of 50).
+- New code: new moons and solar longitude (Meeus ch. 49, 25), Chinese New Year (Calendrical
+  Calculations ch. 19; checked against 14 known dates, including the 2033/2034 leap-month case).
+- Coverage 6.7% of days; about 30 holidays a year for an adult.
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

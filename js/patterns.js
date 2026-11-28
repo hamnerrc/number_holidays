@@ -165,6 +165,7 @@ export const TOWERS = [
 export const FAMOUS = [
     { v: 8675309, unit: "min", main: "8,675,309", why: "867-5309 is the phone number in Tommy Tutone's 1981 song \"867-5309/Jenny\"" },
     { v: 24601, unit: "d", main: "24,601", why: "24601 is Jean Valjean's prisoner number in Les Misérables" },
+    { v: 525600, unit: "min", main: "525,600", why: "\"Five hundred twenty-five thousand, six hundred minutes\": the minutes in a 365-day year, from \"Seasons of Love\" in the musical Rent" },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).

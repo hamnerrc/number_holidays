@@ -51,8 +51,9 @@ test("events are sorted and inside the window", () => {
     for (const e of computeEvents(birth, from, to)) assert.ok(e.t + DAY > from && e.t <= to);
 });
 
-test("prefix events: 1 millicentury is 36.5 days (beats 1 deciyear at the same instant)", () => {
-    const e = life.find(e => e.say === "1 millicentury");
+test("prefix events: 1 millicentury is 36.5 days (beats 1 deciyear at the same instant)", async () => {
+    const { candidates } = await import("../js/engine.js");
+    const e = candidates(birth, birth, birth + 60 * DAY).find(e => e.say === "1 millicentury");
     assert.ok(e);
     assert.equal(Math.round(e.t - birth), Math.round(3155760 * 1000));
     assert.ok(e.also.includes("1 deciyear"));
@@ -185,4 +186,30 @@ test("share caps: in each year of life no group is over 2/K, no unit over 2/N of
     // The very best still get through.
     const b2 = Date.parse("2000-01-01T00:00:00");
     assert.ok(computeEvents(b2, b2 + 31 * YEAR, b2 + 32 * YEAR).some(e => e.headline === "You are 1 gigasecond old"));
+});
+
+test("round 9: coincidences, stars, π, hex-years, zodiac, holidays, Mercury at nice counts", async () => {
+    const { chineseNewYear } = await import("../js/calendars.js");
+    for (const [y, m, d] of [[1990, 1, 27], [2026, 2, 17], [2033, 1, 31], [2034, 2, 19], [2050, 1, 23]]) {
+        assert.deepEqual(chineseNewYear(y), { y, m, d });
+    }
+    const b = Date.parse("1990-03-17T08:41:00");
+    const ev = computeEvents(b, b, b + 90 * YEAR);
+    const has = h => ev.some(e => e.headline === h || e.also.includes(h));
+    assert.ok(has("A full moon on your 51st birthday"));
+    assert.ok(has("Your 46th birthday is also your 191st Mercury birthday"));
+    assert.ok(has("Light from your birth reaches Proxima Centauri, the nearest star"));
+    assert.ok(has("You are π decades old"));
+    assert.ok(has("You are 30 hex-years old"));
+    assert.ok(has("The Year of the Horse begins, your 4th"));
+    assert.ok(has("You've now lived as long in the 2000s as in the 1900s"));
+    // Mercury birthdays only at nice counts.
+    for (const e of ev.filter(e => e.unitId === "mercury-birthday")) assert.match(e.main, /^(1st|69th|\d*0th|(\d)\2+(st|nd|rd|th)|\d+[05]0th)$/);
+    // Friday the 13th birthdays, Easter on a birthday, leap-day babies.
+    const f = Date.parse("1990-09-13T12:00:00");
+    assert.ok(computeEvents(f, f, f + 40 * YEAR).some(e => e.headline === "Your 34th birthday is a Friday the 13th"));
+    const e = Date.parse("1990-04-05T12:00:00");
+    assert.ok(computeEvents(e, e + 35 * YEAR, e + 37 * YEAR).some(x => x.headline === "Your 36th birthday is on Easter"));
+    const l = Date.parse("1996-02-29T12:00:00");
+    assert.ok(computeEvents(l, l + 39 * YEAR, l + 41 * YEAR).some(x => x.headline === "Your 10th real birthday"));
 });

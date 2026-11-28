@@ -28,9 +28,9 @@ function jdeToMs(jde) {
     return (jde - JD_UNIX) * 86400000 - deltaT(year) * 1000;
 }
 
-// Full moon number k (k = 0 is the first full moon after 2000-01-06's new moon).
-export function fullMoon(kInt) {
-    const k = kInt + 0.5;
+// Phase k of the Moon (Meeus ch. 49). k = 0 is the new moon of 2000-01-06; whole k are
+// new moons, k + 0.5 full moons.
+function moonPhase(k, full) {
     const T = k / 1236.85;
     let jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T ** 2 - 0.00000015 * T ** 3 + 0.00000000073 * T ** 4;
     const E = 1 - 0.002516 * T - 0.0000074 * T ** 2;
@@ -38,8 +38,11 @@ export function fullMoon(kInt) {
     const Mp = 201.5643 + 385.81693528 * k + 0.0107582 * T ** 2 + 0.00001238 * T ** 3 - 0.000000058 * T ** 4;
     const F = 160.7108 + 390.67050284 * k - 0.0016118 * T ** 2 - 0.00000227 * T ** 3 + 0.000000011 * T ** 4;
     const Om = 124.7746 - 1.56375588 * k + 0.0020672 * T ** 2 + 0.00000215 * T ** 3;
-    jde += -0.40614 * sin(Mp) + 0.17302 * E * sin(M) + 0.01614 * sin(2 * Mp) + 0.01043 * sin(2 * F)
-        + 0.00734 * E * sin(Mp - M) - 0.00515 * E * sin(Mp + M) + 0.00209 * E * E * sin(2 * M)
+    const [c1, c2, c3, c4, c5, c6, c7] = full
+        ? [-0.40614, 0.17302, 0.01614, 0.01043, 0.00734, -0.00515, 0.00209]
+        : [-0.40720, 0.17241, 0.01608, 0.01039, 0.00739, -0.00514, 0.00208];
+    jde += c1 * sin(Mp) + c2 * E * sin(M) + c3 * sin(2 * Mp) + c4 * sin(2 * F)
+        + c5 * E * sin(Mp - M) + c6 * E * sin(Mp + M) + c7 * E * E * sin(2 * M)
         - 0.00111 * sin(Mp - 2 * F) - 0.00057 * sin(Mp + 2 * F) + 0.00056 * E * sin(2 * Mp + M)
         - 0.00042 * sin(3 * Mp) + 0.00042 * E * sin(M + 2 * F) + 0.00038 * E * sin(M - 2 * F)
         - 0.00024 * E * sin(2 * Mp - M) - 0.00017 * sin(Om) - 0.00007 * sin(Mp + 2 * M)
@@ -55,6 +58,33 @@ export function fullMoon(kInt) {
     ];
     for (const [c, a] of A) jde += c * sin(a);
     return jdeToMs(jde);
+}
+// Full moon number k (k = 0 is the first full moon after 2000-01-06's new moon).
+export const fullMoon = kInt => moonPhase(kInt + 0.5, true);
+export const newMoon = kInt => moonPhase(kInt, false);
+
+export function newMoonsBetween(fromMs, toMs) {
+    const k0 = Math.floor(((fromMs - Date.UTC(2000, 0, 6)) / 86400000) / 29.530588861) - 2;
+    const out = [];
+    for (let k = k0; ; k++) {
+        const t = newMoon(k);
+        if (t > toMs) break;
+        if (t >= fromMs) out.push(t);
+    }
+    return out;
+}
+
+// Apparent longitude of the Sun in degrees (Meeus ch. 25, low precision: ~0.01°, ~15 min).
+export function solarLongitude(ms) {
+    const year = 1970 + ms / (365.2425 * 86400000);
+    const jde = ms / 86400000 + JD_UNIX + deltaT(year) / 86400;
+    const T = (jde - 2451545) / 36525;
+    const L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+    const M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+    const C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * sin(M) + (0.019993 - 0.000101 * T) * sin(2 * M) + 0.000289 * sin(3 * M);
+    const om = 125.04 - 1934.136 * T;
+    const lon = L0 + C - 0.00569 - 0.00478 * sin(om);
+    return ((lon % 360) + 360) % 360;
 }
 
 // Full moons (Unix ms) between two instants.

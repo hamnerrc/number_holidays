@@ -1,6 +1,8 @@
 // Exact calendar arithmetic (algorithms from Reingold & Dershowitz, "Calendrical
 // Calculations"). Dates are fixed day numbers (RD): RD 1 = 0001-01-01 Gregorian.
 
+import { newMoonsBetween, solarLongitude, seasons } from "./astro.js";
+
 const RD_UNIX_EPOCH = 719163; // RD of 1970-01-01
 
 export const rdFromLocal = ms => {
@@ -104,3 +106,49 @@ export function julianFromFixed(rd) {
     const m = fdiv(12 * (prior + corr) + 373, 367);
     return { y, m, d: rd - fixedFromJulian(y, m, 1) + 1 };
 }
+
+// ---------- Chinese New Year (Calendrical Calculations, ch. 19) ----------
+// Days are counted in Beijing time (UTC+8). Month 11 holds the winter solstice; the new
+// year is normally the second new moon after it, the third when a leap month comes between.
+
+const BEIJING = 8 * 3600000, MEAN_SYNODIC = 29.530588861;
+const chinaDay = ms => Math.floor((ms + BEIJING) / 86400000);
+const chinaMidnight = day => day * 86400000 - BEIJING;
+const moonCache = new Map();
+function newMoonDays(year) {
+    if (!moonCache.has(year)) {
+        moonCache.set(year, newMoonsBetween(Date.UTC(year, 0, 1) - 40 * 86400000, Date.UTC(year + 1, 0, 1) + 40 * 86400000).map(chinaDay));
+    }
+    return moonCache.get(year);
+}
+const yearOfDay = day => new Date(day * 86400000).getUTCFullYear();
+function newMoonOnOrAfter(day) {
+    const y = yearOfDay(day);
+    return [...newMoonDays(y - 1), ...newMoonDays(y), ...newMoonDays(y + 1)].find(d => d >= day);
+}
+function newMoonBefore(day) {
+    const y = yearOfDay(day);
+    return [...newMoonDays(y - 1), ...newMoonDays(y), ...newMoonDays(y + 1)].filter(d => d < day).pop();
+}
+function winterSolsticeOnOrBefore(day) {
+    const y = yearOfDay(day);
+    for (const yy of [y, y - 1]) { const d = chinaDay(seasons(yy)[3]); if (d <= day) return d; }
+}
+const majorTerm = day => Math.floor(solarLongitude(chinaMidnight(day)) / 30);
+const noMajorTerm = day => majorTerm(day) === majorTerm(newMoonOnOrAfter(day + 1));
+function newYearInSui(day) {
+    const s1 = winterSolsticeOnOrBefore(day), s2 = winterSolsticeOnOrBefore(s1 + 370);
+    const m12 = newMoonOnOrAfter(s1 + 1), m13 = newMoonOnOrAfter(m12 + 1), nextM11 = newMoonBefore(s2 + 1);
+    const leap = Math.round((nextM11 - m12) / MEAN_SYNODIC) === 12 && (noMajorTerm(m12) || noMajorTerm(m13));
+    return leap ? newMoonOnOrAfter(m13 + 1) : m13;
+}
+// The date (y, m, d) of Chinese New Year in Gregorian year `year`.
+export function chineseNewYear(year) {
+    const day = chinaDay(Date.UTC(year, 6, 1) - BEIJING);
+    let ny = newYearInSui(day);
+    if (ny > day) ny = newYearInSui(day - 180);
+    const d = new Date(ny * 86400000);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+export const ZODIAC_ANIMALS = ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"];
+export const ZODIAC_ELEMENTS = ["Wood", "Wood", "Fire", "Fire", "Earth", "Earth", "Metal", "Metal", "Water", "Water"];
