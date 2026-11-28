@@ -308,3 +308,16 @@ test("round 17: Mars, Jupiter and Venus days, Gauss's sums, leap seconds", () =>
         "You are 1 + 2 + … + 100 days old", "You've now lived through 10 leap seconds"]) assert.ok(life.includes(h), h);
     assert.ok(!life.some(h => /2,345 Mars days/.test(h)), "round counts only");
 });
+
+test("round 18: weekends, years of weekends and Mondays, share factor 3", async () => {
+    const { SHARE_FACTOR } = await import("../js/engine.js");
+    assert.equal(SHARE_FACTOR, 3);
+    const b = Date.parse("1990-03-17T08:41:00");
+    const ev = computeEvents(b, b, b + 90 * YEAR);
+    const life = ev.flatMap(e => [e.headline, ...e.also]);
+    for (const h of ["Your 1,000th weekend", "You've now spent a whole year of your life on Mondays",
+        "You've now spent 10 years of your life on weekends"]) assert.ok(life.includes(h), h);
+    const ten = ev.find(e => e.headline === "You've now spent 10 years of your life on weekends");
+    assert.ok(Math.abs((ten.t - b) / YEAR - 35) < 0.05);
+    assert.ok([0, 6].includes(new Date(ten.t).getDay()), "it happens on a weekend");
+});

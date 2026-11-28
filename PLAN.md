@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v15 shipped** (2026-11-28). Calibration rounds 1–6 and 9–17, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v16 shipped** (2026-11-28). Calibration rounds 1–6 and 9–18 (rating rounds finished for now), the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -369,6 +369,16 @@ repeating-date birthdays (3/3/33).
 - **In:** leap seconds you've lived through (7), Mars, Jupiter and Venus days at round counts
   (6; their own group), Gauss's sums 1 + 2 + … + 100/1,000/10,000 (6).
 - **Out:** 11⁴ = 14,641, a row of Pascal's triangle (2).
+
+### Calibration round 18 (2026-11-28): density decision, last rating round for now
+
+- **Decision:** share factor 3 (was 1.5). Measured: 1.5 → ~20 holidays a year for an adult
+  (6% of days); 3 → ~50–60 (15%); 6 → ~140 (40%); 12 → ~225 (55%). Each rare idea adds only
+  ~0.05–0.2 a year, so one a day can't come from rare ideas alone under a strict cap.
+- **In:** years of your life spent on weekends (7) and on Mondays (7), your 1,000th, 2,000th…
+  weekend (6). **Out:** 69² (0).
+- Coverage now 14.8% of days (0–90). At 35, about two-thirds of the year's holidays are
+  prefix-name counts (each unit at most monthly, each group at most 3/K of the year).
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

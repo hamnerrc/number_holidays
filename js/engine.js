@@ -1061,6 +1061,33 @@ function lifeMilestones(birth, from, to) {
             });
         });
     }
+    // Round 18: weekends and Mondays. Day `n` (1-based) of a set of weekdays after your birth day.
+    const firstDay = addDays(startOfDay(birth), 1);
+    const nthOf = (weekdays, n) => {
+        const offs = [0, 1, 2, 3, 4, 5, 6].filter(i => weekdays.includes(new Date(addDays(firstDay, i)).getDay()));
+        return addDays(firstDay, offs[(n - 1) % offs.length] + 7 * Math.floor((n - 1) / offs.length));
+    };
+    // Your 1,000th, 2,000th… weekend (counting Saturdays).
+    for (let k = 1; k <= 5; k++) {
+        const t = nthOf([6], 1000 * k);
+        if (inWindow(t)) out.push(allDayEvent(t, "life", "weekends", "life", "Your", ordinal(1000 * k), "weekend", "", 6.5,
+            `Your ${ordinal(1000 * k)} weekend`));
+    }
+    // Whole years of your life spent on weekends, and on Mondays.
+    for (const [days, what, per] of [[[0, 6], "weekends", 2], [[1], "Mondays", 1]]) {
+        for (let k = 1; k <= Math.ceil((90 * per) / 7); k++) {
+            const target = k * 365.2425, n = Math.ceil(target), day = nthOf(days, n);
+            const t = day + (target - (n - 1)) * (addDays(day, 1) - day);
+            if (t < from || t > to) continue;
+            const amount = k === 1 ? "a whole year" : `${k} years`;
+            out.push({
+                t, allDay: false, score: 7, pattern: "life", unitId: `years-of-${what}`, family: "life",
+                pre: `You've now spent`, main: amount, mono: false, note: "", post: `of your life on ${what}`,
+                say: `${amount} on ${what}`, why: `All your ${what === "weekends" ? "Saturdays and Sundays" : "Mondays"} added up`,
+                also: [], named: false, headline: `You've now spent ${amount} of your life on ${what}`,
+            });
+        }
+    }
     // Leap seconds you've lived through (round 17): 27 from 1972 to 2016, none since.
     LEAP_SECONDS.map(d => d - SECOND).filter(t => t > birth).forEach((t, i) => {
         if (t < from || t > to) return;
@@ -1227,7 +1254,7 @@ function capPerDay(events) {
 // with K groups present, no group may be more than SHARE_FACTOR/K of that year's holidays;
 // inside a group with N units, no unit more than SHARE_FACTOR/N of the group's. So the
 // total is set by the variety of rare things, and adding new kinds lets more through.
-export const SHARE_FACTOR = 1.5; // round 9: stricter (was 2)
+export const SHARE_FACTOR = 3; // round 18: ~60 a year for an adult (round 9 had 1.5, before that 2)
 const GROUP_OF = {
     pow2: "binary", ones: "binary", perfect: "expressions", repsq: "expressions", gauss: "expressions", planetday: "planet days",
     round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "famous numbers",
