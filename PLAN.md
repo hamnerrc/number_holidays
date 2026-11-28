@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v12 shipped** (2026-11-28). Calibration rounds 1–6 and 9–14, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v13 shipped** (2026-11-28). Calibration rounds 1–6 and 9–15, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -348,6 +348,15 @@ repeating-date birthdays (3/3/33).
   of eclipse lived through (7), every date on the calendar (7), 1,000 of every weekday (7),
   factorials that are exact weeks (6: 10! s = 6 weeks), squares of 111… (5, "sure").
 - **Out:** lakh and crore (2), Roman numerals (2).
+
+### Calibration round 15 (2026-11-28)
+
+- **In (7):** the same number in every unit (1–4), the note on 42, typed calculator words
+  (80085, 8008135), π and e on gigaseconds/megaminutes/kilodays/kiloweeks, "a century of
+  months" / "a millennium of weeks", all 12 zodiac animals, your Nth birthday counting every
+  planet, eclipses lived through at nice counts.
+- **Out (2):** the 666 "number of the beast" note, planet birthdays in every month.
+- Famous numbers are now their own group (they were losing to repdigits in "round numbers").
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

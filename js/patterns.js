@@ -192,11 +192,14 @@ export const FAMOUS = [
     { v: 5318008, unit: "min", main: "5,318,008", why: "5318008 spells BOOBIES on a calculator turned upside down" },
     { v: 58008, unit: "h", main: "58,008", why: "58008 spells BOOBS on a calculator turned upside down" },
     { v: 299792458, unit: "s", main: "c", why: "c = 299,792,458 metres per second, the speed of light, exact by definition" },
+    // Round 15.
+    { v: 80085, unit: "h", main: "80,085", why: "80085 reads BOOBS on a calculator" },
+    { v: 8008135, unit: "min", main: "8,008,135", why: "8008135 reads BOOBIES on a calculator" },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).
 export const NICE_NUMBERS = [
     { v: 69, why: "", base: 7.5 },
-    { v: 42, why: "", base: 6 },
+    { v: 42, why: "The Answer to the Ultimate Question of Life, the Universe, and Everything, in The Hitchhiker's Guide to the Galaxy", base: 6 },
     { v: 420, why: "", base: 6 },
 ];

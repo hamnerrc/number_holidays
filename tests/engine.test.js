@@ -284,3 +284,12 @@ test("round 14: calculator words, c, hex colours, perfect numbers, factorial wee
         "You've now lived through every kind of eclipse", "You've now lived 1,000 of every day of the week",
         "You've now lived through every date on the calendar, 29 February included"]) assert.ok(life.includes(h), h);
 });
+
+test("round 15: every unit once, π and e with prefixes, a century of months, zodiac, all-planet birthdays, eclipse counts", () => {
+    const b = Date.parse("1990-03-17T08:41:00");
+    const life = computeEvents(b, b, b + 90 * YEAR).flatMap(e => [e.headline, ...e.also]);
+    for (const h of ["You are 1 year, 1 month, 1 week, 1 day, 1 hour, 1 minute, 1 second old", "You are 80,085 hours old",
+        "You are 8,008,135 minutes old", "You are e gigaseconds old", "You are a millennium of weeks old",
+        "You've now lived through all 12 animals of the Chinese zodiac", "Your 300th birthday, counting every planet",
+        "Your 100th eclipse", "You are 5,318,008 minutes old"]) assert.ok(life.includes(h), h);
+});

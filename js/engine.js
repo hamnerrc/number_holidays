@@ -449,6 +449,9 @@ function mixedRepeats(birth, from, to) {
         { max: 59, parts: ["years", "days", "minutes", "seconds"], at: y => addDays(addMonths(birth, 12 * y), y) + y * MINUTE + y * SECOND },
         { max: 51, parts: ["years", "weeks"], at: y => addDays(addMonths(birth, 12 * y), 7 * y) },
         { max: 23, parts: ["years", "hours"], at: y => addMonths(birth, 12 * y) + y * HOUR },
+        // Round 15: every unit once ("1 year, 1 month, 1 week, 1 day, 1 hour, 1 minute, 1 second").
+        { max: 4, parts: ["years", "months", "weeks", "days", "hours", "minutes", "seconds"],
+            at: y => addDays(addMonths(birth, 13 * y), 8 * y) + y * HOUR + y * MINUTE + y * SECOND },
     ];
     for (const v of variants) {
         for (let y = 1; y <= v.max; y++) {
@@ -502,6 +505,12 @@ function wordEvents(birth, from, to) {
         push(afterExact(birth, 1e4 * u.ms), "a myriad", u.label, 7.5, u.family, `myriad-${u.label}`, "1 myriad = 10,000");
     }
     push(addDays(birth, 1e4), "a myriad", "days", 7.5, "day", "myriad-days", "1 myriad = 10,000");
+    // Round 15: "a century of months", "a millennium of weeks".
+    for (const [n, word] of [[100, "a century of"], [1000, "a millennium of"]]) {
+        push(addDays(birth, n), word, "days", 7, "day", `${word}-days`, `${groupDigits(n)} days`);
+        push(addDays(birth, 7 * n), word, "weeks", 7, "week", `${word}-weeks`, `${groupDigits(n)} weeks`);
+        push(addMonths(birth, n), word, "months", 7, "month", `${word}-months`, `${groupDigits(n)} months`);
+    }
     return out;
 }
 
@@ -514,7 +523,7 @@ function famousEvents(birth, from, to) {
         const t = unitTime(unit, birth, f.v);
         if (t < from || t > to) continue;
         out.push({
-            t, allDay: false, score: 6.5, pattern: "famous", unitId: `famous-${f.v}`, family: unit.family,
+            t, allDay: false, score: 7.5, pattern: "famous", unitId: `famous-${f.v}`, family: unit.family,
             pre: "You are", main: f.main, mono: false, note: "", post: `${unit.label} old`,
             say: `${f.main} ${unit.label}`, why: f.why, also: [], named: false,
             track: { unitMs: unitApproxMs(unit), count: f.v, unit: unit.label },
@@ -907,6 +916,13 @@ const CONSTANT_AGES = [
     { years: 10 * Math.PI, main: "π", post: "decades old", why: "π decades = 31.4159… years" },
     { years: 10 * Math.E, main: "e", post: "decades old", why: "e (Euler's number) decades = 27.1828… years" },
 ];
+// Round 15: π and e on prefixed units ("e gigaseconds" = e billion seconds).
+for (const [c, name] of [[Math.PI, "π"], [Math.E, "e"]]) {
+    for (const [ms, unit, def] of [[1e9 * SECOND, "gigaseconds", "1 gigasecond = 10⁹ seconds"], [1e6 * MINUTE, "megaminutes", "1 megaminute = 10⁶ minutes"],
+        [1e3 * DAY, "kilodays", "1 kiloday = 1,000 days"], [7e3 * DAY, "kiloweeks", "1 kiloweek = 1,000 weeks"]]) {
+        CONSTANT_AGES.push({ years: (c * ms) / JULIAN_YEAR, main: name, post: `${unit} old`, why: `${name} = ${c.toFixed(5)}… · ${def}` });
+    }
+}
 
 function roundNineMisc(birth, from, to) {
     const out = [];
@@ -1013,6 +1029,37 @@ function lifeMilestones(birth, from, to) {
             break;
         }
     }
+    // All 12 Chinese zodiac animals: the New Year that starts the last one you hadn't lived through.
+    {
+        const ny = chineseNewYear(by), bdt = new Date(birth);
+        const zy = bdt.getMonth() + 1 < ny.m || (bdt.getMonth() + 1 === ny.m && bdt.getDate() < ny.d) ? by - 1 : by;
+        const d = chineseNewYear(zy + 11), t = new Date(zy + 11, d.m - 1, d.d).getTime();
+        if (inWindow(t)) out.push(allDayEvent(t, "life", "all-zodiac", "life", "You've now lived through", "all 12 animals",
+            "of the Chinese zodiac", "Each Chinese year has one of 12 animals, in turn", 7, "You've now lived through all 12 animals of the Chinese zodiac"));
+    }
+    // Every birthday you've had, counting Earth and every planet, at nice counts.
+    {
+        const all = [];
+        for (let n = 1; addMonths(birth, 12 * n) <= to; n++) all.push(addMonths(birth, 12 * n));
+        u0 = birth;
+        for (const b of BODIES) for (let n = 1; b.at(n) <= to; n++) all.push(b.at(n));
+        all.sort((x, y) => x - y);
+        all.forEach((t, i) => {
+            const n = i + 1;
+            if (n < 100 || !(countRank(n) > 0) || t < from || t > to) return;
+            out.push({
+                t, allDay: false, score: 7, pattern: "life", unitId: "all-birthdays", family: "life",
+                pre: "Your", main: ordinal(n), mono: false, note: "", post: "birthday, counting every planet",
+                say: `your ${ordinal(n)} birthday, counting every planet`, why: "Earth's birthdays and those on Mercury, Venus, Mars, Jupiter, Saturn and Uranus",
+                also: [], named: false, headline: `Your ${ordinal(n)} birthday, counting every planet`,
+            });
+        });
+    }
+    // Eclipses you've lived through, at nice counts (round 15).
+    eclipsesBetween(birth, to).forEach((e, i) => {
+        const n = i + 1;
+        if (niceCount(n) && e.t >= from && e.t <= to) out.push(lived(e.t, n, "eclipse", 7, "life", `A ${e.kind} eclipse`));
+    });
     // Every date on the calendar: a full year lived, and a 29 February.
     let feb = by;
     while (new Date(feb, 1, 29).getMonth() !== 1 || new Date(feb, 1, 29).getTime() < startOfDay(birth)) feb++;
@@ -1159,7 +1206,7 @@ function capPerDay(events) {
 export const SHARE_FACTOR = 1.5; // round 9: stricter (was 2)
 const GROUP_OF = {
     pow2: "binary", ones: "binary", perfect: "expressions", repsq: "expressions",
-    round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "round numbers",
+    round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "famous numbers",
     power: "expressions", tower: "expressions", factorial: "expressions",
     hex: "hex words",
     prefix: "prefix names", "stacked-plain": "stacked prefix names",
