@@ -1,0 +1,252 @@
+# Number Holidays: Rebuild Plan (draft)
+
+> Status: **v1 shipped** (2026-11-27). Three calibration rounds done (§4). Open problem: density
+> (§4, last part). Run `node tools/density.js` to measure it.
+
+## 1. The goal
+
+Open the site at any moment and there's always something fun coming up: about
+**at least 4 (ideally ~10) cool ages a day, for one person**, mixing exact units (seconds, Fridays, Mars years…)
+and ways of writing the number (decimal, binary, hex words…). Each one should be
+fun to see, fun to say out loud, and fun to think about.
+
+The current site has three problems:
+
+- **It's a filter, not a curator.** Every value that passes a pattern check counts
+  equally, so "45,329² seconds" ranks the same as "1,000,000,000 seconds".
+- **Its density is uneven.** Patterns get sparser as numbers grow, so a 5-year-old
+  gets a flood and an 80-year-old gets a trickle. It's also clumpy: ten hits in an hour,
+  then nothing for two days.
+- **It's form-first.** You fill in checkboxes and get a 250-row table. Nothing tells you
+  "this is what's happening *right now*".
+
+## 2. Core idea: generate broadly, score, then pick a set with even density
+
+```
+candidates  =  units × representations × patterns      (as many as we can find)
+score       =  how cool each one is                     (calibrated on you, §4)
+schedule    =  keep everything that passes, ≥4/day goal  (§5)
+```
+
+The checkbox filters go away. Users can still mute a unit or a kind of pattern, but the
+default view is a curated feed.
+
+## 3. Candidate engine
+
+### Units (exact and canonical only, after calibration)
+- **Calendar:** seconds, minutes, hours, days, weeks, fortnights, months, years.
+  Months and years follow the calendar, not averages.
+- **Weekday counts:** your Nth Monday … Nth Sunday
+- **Planet years:** Mercury, Venus, Mars, Jupiter, Saturn
+- **Fine / physical:** milliseconds, nanoseconds, Cs-133 ticks, light-distance
+  (m, km, miles, AU)
+- **Odd but real:** Swatch .beats, microcenturies
+- **Banned:** anything estimated (heartbeats, breaths, lunar months, distance
+  travelled), arbitrary "units" (songs, movies, records), Planck time (its value isn't
+  known exactly)
+
+### Representations
+- decimal and SI prefix ("1 gigasecond")
+- **binary** (the favourite), hex words shown without `0x` ("C0FFEE, in hex")
+
+### Patterns that survived
+- round (d × 10ⁿ), repdigit, 2ⁿ in binary, binary all-ones, hex words, small famous
+  integers (69), famous lifespans
+- **Dropped:** palindromes, squares and cubes, Fibonacci, digits of constants,
+  constants as values, counting digits, niche memes (1337)
+- **Being tested:** binary art (block and alternating patterns)
+
+All generators are closed-form or enumerated sequences, keyed to the time window, so
+we never scan every integer.
+
+## 4. What makes it cool (calibration round 1)
+
+Twelve samples rated (score /10 after each rule's examples). Rules:
+
+1. **Exact, not estimated. Estimated units are banned** (confirmed by you).
+   The unit has to be defined or measurable: no heartbeats, breaths, blinks, or
+   "distance travelled around the Sun". The value has to be exact: no approximations
+   of irrational numbers.
+   *123,456,789 breaths 0 · 2.71828… Jupiter years 4.* Corollary: months and years
+   follow the calendar (100 months = the same day of the month), not 30.44-day averages.
+2. **The pattern is visible instantly, to anyone, without being told.** Round numbers,
+   repdigits, binary 1000…, and small clean integers pass. Long palindromes, squares of
+   random bases, Fibonacci, and digits of φ fail ("number soup").
+   *binary 2³⁰ 9.5 · 69 Venus years 8 · 100 months 6.5 · Fibonacci 2 · square 1 ·
+   palindrome 1.*
+3. **Broadly known, not niche.** Culture numbers only if everyone gets them.
+   *69: yes. 1337 / 31337: no (1/10).*
+4. **No notation clutter.** No `0x`, and no commas breaking symmetry. Put labels
+   like "in hex" or "in binary" *beside* the number, never inside it.
+   *C0FFEE would be great; 0xC0FFEE scored 5.*
+5. **Precision is a feature.** A fine unit pins the moment to the exact minute.
+   *22,222,222 minutes 7.*
+6. **A representation that makes the pattern more striking is the biggest win.**
+   *A 1 followed by thirty 0s in binary scored highest (9.5).*
+7. **Obscure units are fine** if they're real and calculable (Venus years, Swatch beats).
+
+Scoring becomes **hard gates** (rules 1–4) plus a ranking among whatever passes
+(how striking the representation is, how fine the precision is, how round it is,
+how rare it is).
+
+### Problem found: density
+
+With only passing families and exact units (20 units: ns to Saturn years; round,
+repdigit, binary powers, base-n powers, hex words, counting digits, 42/69/420), the
+expected events per day for **one person** come out like this
+(`tools/density.js`):
+
+| age      | 1    | 5    | 10   | 20   | 30   | 50   | 70   | 90   |
+|----------|------|------|------|------|------|------|------|------|
+| per day  | 1.05 | 0.22 | 0.17 | 0.09 | 0.08 | 0.04 | 0.04 | 0.02 |
+
+For an adult that's roughly **one event every 2–4 weeks**. The goal of 10 a day is
+about 100–300× short, and the shortfall can't be closed without breaking the quality
+bar. Getting to the target density needs more *subjects*, not looser rules (see §5).
+
+### Calibration round 2: results
+
+| Idea | Score | Verdict |
+|------|-------|---------|
+| Binary all-ones (111…1 seconds) | 8 | keep |
+| Counting weekdays ("your 1,000th Friday") | 8 | keep |
+| Hex words without 0x (C0FFEE minutes) | 7 | keep: "a tiny bit arbitrary" |
+| Atomic clock (Cs-133) ticks | 7 | keep: exact, though too fast to feel the moment |
+| Famous lifespans ("as old as Mozart ever got") | 7 | keep, **only if everyone knows them** |
+| Light from your birth (10¹⁶ m away) | 6 | keep, low: "too big a scale for a mere human" |
+| Mars sols | 5 | weak: days on another planet feel odd next to its years |
+| Decimal / French Revolutionary time | 4 | drop: name too long |
+| Counting digits (12,345 days; 1,234,567,890 s) | 3 | drop: the trailing 0 ruins it, and there's no real math pattern |
+| Famous durations as units (Bohemian Rhapsodies) | 1 | **drop: opens up a billion arbitrary units** |
+| Relational (partner, parents) | no | **one person only** |
+| Other subjects (Unix time, pets) | no | **one person only** |
+| Lunar months | n/a | **drop: not exact** |
+
+New rules from round 2:
+
+8. **Units must be canonical, not chosen.** A unit is fine if it's a real unit
+   (an SI unit, the calendar, a planet's year, a physical constant). It's not fine if
+   it's an arbitrary pick from a huge set (songs, movies, records).
+9. **Human scale helps.** Astronomically large magnitudes lose some of the magic.
+10. **The pattern must be real math or a real word.** "Digits counting up" isn't enough.
+
+Hard constraints: **one person only**, quality bar never lowered, **at least 4/day**.
+
+### The density gap (the main open problem)
+
+Using only families rated 6 or higher, over 22 exact units (`tools/gap.js`):
+
+| age     | 1    | 5    | 10   | 20   | 30   | 50   | 70   | 90   |
+|---------|------|------|------|------|------|------|------|------|
+| per day | 2.3  | 0.31 | 0.12 | 0.05 | 0.33 | 0.01 | 0.12 | 0.05 |
+| target  | 4    | 4    | 4    | 4    | 4    | 4    | 4    | 4    |
+
+Why it's hard: every family of the form "pattern × unit" gets sparser as **1/age**.
+From age 30 to 60 your age doubles, but each doubling holds the same number of cool
+values. At age 30, 4 a day means about 44,000 qualifying values per unit-doubling,
+across all units combined. Right now we have about 1,000.
+
+Ways to close it (each still has to pass calibration):
+- **Binary art.** Binary is where the user's taste peaks, and its long strings carry
+  the most visible patterns: block patterns (11111 followed by 0s), alternating
+  patterns (1010…), and so on. Measured as the densest new family, though it clumps
+  near powers of 2.
+- **Fine exact units in binary.** Cs ticks and nanoseconds give 60+ bit strings, which
+  means more room for patterns.
+- **Patterns that recur over time rather than with magnitude** (the only kind that
+  can be flat in age). Nothing found yet that passes the bar. **This is the research
+  target.**
+- **A continuous discovery loop.** Every new family goes through the sampler, gets
+  rated, and has its density measured before it ships.
+
+### Calibration round 3: binary art and prefixes
+
+| Idea | Verdict |
+|------|---------|
+| Binary blocks (11111 followed by 0s) | drop: takes too long to say |
+| Binary alternating (1010…) | drop: feels arbitrary |
+| 1 followed by 63 zeros, in Cs ticks | acceptable, not great |
+| **SI prefixes on any unit** (your idea: femto-decades) | **in**: obscure prefixes sound cool even on unfamiliar units |
+
+11. **Sayable as a short expression.** "2 to the 30" is great; a long binary string with
+    no short name isn't. So binary scores fall off past about 40 digits.
+
+Prefixes, as built: every SI prefix (quecto to quetta) × {second, minute, hour, day,
+week, year, decade, century, millennium}, with a small count (1–9, repdigits 11–999,
+69, 42, 420). Prefixes step by powers of 10, so "1 gigasecond" is the same instant as
+1,000,000,000 seconds; there the prefix becomes an alias ("Also: 1 gigasecond").
+Genuinely new events come from repdigit and nice counts ("333 megaseconds") and from
+long-unit prefixes ("1 millicentury" = 36.5 days). Tiny prefixes like femto would need
+a count over 10¹⁴ to reach a human age, so they only re-word round numbers.
+
+### v1 density (real engine, `tools/density.js`, born 1990)
+
+| age | 0 | 1 | 2 | 5 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 |
+|-----|---|---|---|---|----|----|----|----|----|----|----|----|----|
+| per day | 2.24 | 0.24 | 0.15 | 0.08 | 0.06 | 0.003 | 0.016 | 0.008 | 0.011 | 0.014 | 0.005 | 0.003 | 0.005 |
+
+Lifetime total from 0 to 90 is 1,624 events (0.05/day); the target is 131,000.
+By family: prefix 487, repdigit 256, round 246, weekday 182, pow2 169, hex 134,
+ones 89, lifespan 40, nice 21. The UI copes by leading with a live countdown to the
+next event and looking years ahead.
+
+### Brainstorm queue (background)
+Each item must pass the rules above. Measure its density before asking for a rating.
+- more canonical units with real names (sidereal day? Earth rotations? these need ratings)
+- binary prefixes (kibi, mebi, gibi): 1 gibisecond = 2³⁰ s, which says the 9.5 event differently
+- prefix × 2ⁿ counts ("512 megaseconds") — not rated yet
+- events that recur on a fixed schedule instead of thinning out with age (the only
+  thing that can keep density flat)
+
+## 5. Scheduling (even density)
+
+- For a given birth moment, compute candidates over a sliding window (for example,
+  ±30 days).
+- Target **≥4 events per day** (stretch: 10). The quality gates never relax to hit
+  that number. If a day falls short, the feed shows a countdown to the next event
+  instead of filler.
+- Spread events out inside the day: choose greedily by score, with a penalty for
+  landing too close to an event already picked. This avoids clumps and empty stretches.
+- Make it deterministic, so the same birthday always produces the same feed and
+  shared links match.
+
+## 6. Product / UX
+
+- **Now view (home):** a big countdown to the next cool age, plus "today" (what you
+  already passed and what's left). Each card shows the number written the cool way, a
+  line of copy you can say out loud, and a short "why it's cool".
+- **Feed:** the coming days, grouped by day, with infinite scroll.
+- **Lifetime highlights:** the biggest once-in-a-lifetime moments (1 gigasecond,
+  10,000 days, 2³⁰ seconds in binary…).
+- **Link:** the birth moment lives in the URL hash (no server, nothing stored).
+- **Add to calendar:** export .ics for one event or for the top N.
+- Remembers your birthdate in localStorage. One person only.
+- Optional browser notifications for the next event.
+
+## 7. Architecture (as built)
+
+Static site with no build step, served by GitHub Pages from `main`. ES modules, so
+local dev needs a server: `python3 -m http.server`.
+
+```
+index.html          markup
+css/style.css       styles
+js/units.js         exact unit catalog + SI prefixes and prefix bases
+js/patterns.js      pattern families (pow2, ones, round, repdigit, hex, nice) + scores
+js/lifespans.js     famous lifespans (exact dates)
+js/engine.js        computeEvents(birth, from, to): generate, gate, merge
+js/format.js        number words, superscripts, countdowns
+js/ics.js           calendar export
+js/app.js           UI: hero countdown, today, coming up, lifetime best, recent
+tests/              node --test (npm test)
+tools/density.js    events/day by age, using the real engine
+tools/calibrate.js  permissive sampler for rating rounds
+```
+
+## 8. Phases
+
+1. ~~Calibrate~~: three rounds done.
+2. ~~Engine + tests~~: v1.
+3. ~~Now view and feed~~: v1.
+4. **Density research**: the brainstorm queue above. This is the main open problem.
+5. Polish: notifications, a share image for each event, better copy.

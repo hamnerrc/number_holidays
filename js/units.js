@@ -1,0 +1,76 @@
+// Unit catalog. Exact, canonical units only (see PLAN.md §4).
+// Banned: anything estimated (heartbeats, breaths, lunar months, distance travelled),
+// arbitrary "units" (songs, films), and Planck time (its value isn't known exactly).
+//
+// kind:
+//   "exact"  - fixed duration in ms
+//   "days"   - calendar days (local date + n days, same clock time; DST-safe)
+//   "months" - calendar months (same day of month, clamped to month end)
+// factor: quality multiplier for the unit (1 = everyday unit).
+// patterns: which pattern families apply to this unit.
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const JULIAN_YEAR = 365.25 * DAY; // used by SI-style definitions (century = 100 Julian years)
+const C = 299792458; // speed of light, m/s, exact by definition
+const CS_HZ = 9192631770; // caesium-133 ticks per second, exact by definition
+
+const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice"];
+const NUMERIC = ["pow2", "ones", "round", "repdigit", "hex", "nice"];
+
+export const UNITS = [
+    { id: "ns", label: "nanoseconds", kind: "exact", ms: 1e-6, factor: 0.85, patterns: ["pow2", "ones", "round"] },
+    { id: "ms", label: "milliseconds", kind: "exact", ms: 1, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit"] },
+    { id: "s", label: "seconds", kind: "exact", ms: SECOND, factor: 1, patterns: ALL },
+    { id: "min", label: "minutes", kind: "exact", ms: MINUTE, factor: 1, patterns: ALL },
+    { id: "h", label: "hours", kind: "exact", ms: HOUR, factor: 1, patterns: ALL },
+    { id: "d", label: "days", kind: "days", days: 1, factor: 1, patterns: NUMERIC },
+    { id: "wk", label: "weeks", kind: "days", days: 7, factor: 1, patterns: NUMERIC },
+    { id: "fn", label: "fortnights", kind: "days", days: 14, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit"] },
+    { id: "mo", label: "months", kind: "months", months: 1, factor: 1, patterns: NUMERIC },
+    { id: "yr", label: "years", kind: "months", months: 12, factor: 1, patterns: ["pow2", "ones", "nice"] },
+
+    { id: "mercury", label: "Mercury years", kind: "exact", ms: 87.9691 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
+    { id: "venus", label: "Venus years", kind: "exact", ms: 224.701 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
+    { id: "mars", label: "Mars years", kind: "exact", ms: 686.98 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
+    { id: "jupiter", label: "Jupiter years", kind: "exact", ms: 4332.59 * DAY, factor: 1, patterns: ["round", "nice"] },
+    { id: "saturn", label: "Saturn years", kind: "exact", ms: 10759.22 * DAY, factor: 1, patterns: ["round", "nice"] },
+
+    { id: "beat", label: "Swatch .beats", kind: "exact", ms: 86.4 * SECOND, factor: 0.85, patterns: ["pow2", "round", "repdigit", "hex"] },
+    { id: "cs", label: "caesium-133 ticks", kind: "exact", ms: SECOND / CS_HZ, factor: 0.9, patterns: ["pow2", "round"],
+        blurb: "the atomic-clock ticks that define the second" },
+
+    // Light from the moment you were born: distance = age × c (c is exact).
+    { id: "light-km", label: "km", kind: "exact", ms: (1000 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
+    { id: "light-mi", label: "miles", kind: "exact", ms: (1609.344 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
+    { id: "light-au", label: "astronomical units", kind: "exact", ms: (149597870700 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
+];
+
+// Prefixed units: "333 megaseconds", "1 nanomillennium", "11 kilodays".
+// Each base gets every prefix that puts a small count (1–999) inside a human lifetime.
+// Note: d × 10ⁿ counts are already round numbers, so prefixes mostly matter for
+// repdigit and "nice" counts and for how an event is said.
+export const PREFIXES = [
+    { p: "quecto", e: -30 }, { p: "ronto", e: -27 }, { p: "yocto", e: -24 }, { p: "zepto", e: -21 },
+    { p: "atto", e: -18 }, { p: "femto", e: -15 }, { p: "pico", e: -12 }, { p: "nano", e: -9 },
+    { p: "micro", e: -6 }, { p: "milli", e: -3 }, { p: "centi", e: -2 }, { p: "deci", e: -1 },
+    { p: "deca", e: 1 }, { p: "hecto", e: 2 }, { p: "kilo", e: 3 }, { p: "mega", e: 6 },
+    { p: "giga", e: 9 }, { p: "tera", e: 12 }, { p: "peta", e: 15 }, { p: "exa", e: 18 },
+    { p: "zetta", e: 21 }, { p: "yotta", e: 24 }, { p: "ronna", e: 27 }, { p: "quetta", e: 30 },
+];
+
+export const PREFIX_BASES = [
+    { base: "second", plural: "seconds", ms: SECOND },
+    { base: "minute", plural: "minutes", ms: MINUTE },
+    { base: "hour", plural: "hours", ms: HOUR },
+    { base: "day", plural: "days", ms: DAY },
+    { base: "week", plural: "weeks", ms: 7 * DAY },
+    { base: "year", plural: "years", ms: JULIAN_YEAR },
+    { base: "decade", plural: "decades", ms: 10 * JULIAN_YEAR },
+    { base: "century", plural: "centuries", ms: 100 * JULIAN_YEAR },
+    { base: "millennium", plural: "millennia", ms: 1000 * JULIAN_YEAR },
+];
+
+export const TIME = { SECOND, MINUTE, HOUR, DAY, JULIAN_YEAR };

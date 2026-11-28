@@ -1,0 +1,122 @@
+// Pattern families. Each generator returns the cool integers in [lo, hi] as candidates:
+//   { v, pattern, main, mono, note, say, why, base }
+// `base` is the quality score before the unit factor (calibrated in PLAN.md §4).
+//
+// Survivors of calibration: 2ⁿ in binary (9.5), binary all-ones (8), round (6.5–7.5),
+// repdigits (7), hex words (7), "nice" small numbers (69 Venus years = 8).
+// Dropped: palindromes, squares/cubes, Fibonacci, digits of constants, counting digits,
+// niche memes, binary block/alternating art.
+
+import { sup, groupDigits, bigName, countWord } from "./format.js";
+
+const MIN_BITS = 5;
+
+export const PATTERNS = {
+    pow2(lo, hi) {
+        const out = [];
+        for (let k = Math.max(MIN_BITS, Math.ceil(Math.log2(Math.max(lo, 1)))); 2 ** k <= hi; k++) {
+            if (2 ** k < lo) continue;
+            out.push({
+                v: 2 ** k, pattern: "pow2",
+                main: "1" + "0".repeat(k), mono: true, note: "in binary",
+                say: `2${sup(k)}`,
+                why: `a 1 followed by ${countWord(k)} 0s in binary`,
+                base: k <= 40 ? (k >= 10 ? 9.5 : 8.5) : k <= 50 ? 8 : 6.5, // long strings are harder to say
+            });
+        }
+        return out;
+    },
+
+    ones(lo, hi) {
+        const out = [];
+        for (let k = Math.max(MIN_BITS, Math.floor(Math.log2(Math.max(lo, 1)))); 2 ** k - 1 <= hi; k++) {
+            const v = 2 ** k - 1;
+            if (v < lo) continue;
+            out.push({
+                v, pattern: "ones",
+                main: "1".repeat(k), mono: true, note: "in binary",
+                say: `2${sup(k)} − 1`,
+                why: `${countWord(k)} 1s in a row in binary`,
+                base: k <= 40 ? (k >= 10 ? 8 : 7) : k <= 50 ? 7 : 6,
+            });
+        }
+        return out;
+    },
+
+    round(lo, hi) {
+        const out = [];
+        const kMin = Math.max(1, Math.floor(Math.log10(Math.max(lo, 1))));
+        for (let k = kMin; 10 ** k <= hi; k++) {
+            for (let d = 1; d <= 9; d++) {
+                const v = d * 10 ** k;
+                if (v < lo || v > hi) continue;
+                out.push({
+                    v, pattern: "round",
+                    main: groupDigits(v), mono: false, note: "",
+                    say: bigName(d, k),
+                    why: d === 1 ? "a perfectly round number" : "a round number",
+                    base: d === 1 ? (k >= 3 ? 7.5 : 6.5) : 6,
+                });
+            }
+        }
+        return out;
+    },
+
+    repdigit(lo, hi) {
+        const out = [];
+        for (let n = 3; n <= 22; n++) {
+            for (let d = 1; d <= 9; d++) {
+                const s = String(d).repeat(n);
+                const v = Number(s);
+                if (v < lo) continue;
+                if (v > hi) break;
+                out.push({
+                    v, pattern: "repdigit",
+                    main: groupDigits(s), mono: false, note: "",
+                    say: groupDigits(s),
+                    why: `${countWord(n)} ${d}s in a row`,
+                    base: n >= 7 ? 7 : n >= 5 ? 6.5 : 6,
+                });
+            }
+        }
+        return out;
+    },
+
+    hex(lo, hi) {
+        return HEX_WORDS
+            .map(w => ({ w, v: parseInt(w, 16) }))
+            .filter(({ v }) => v >= lo && v <= hi)
+            .map(({ w, v }) => ({
+                v, pattern: "hex",
+                main: w, mono: true, note: "in hex",
+                say: w,
+                why: `spells “${w.replace(/0/g, "O").replace(/5/g, "S")}” in hexadecimal (${groupDigits(v)} in decimal)`,
+                base: w.length >= 4 ? 7 : 6,
+            }));
+    },
+
+    nice(lo, hi) {
+        return NICE_NUMBERS
+            .filter(({ v }) => v >= lo && v <= hi)
+            .map(({ v, why, base }) => ({
+                v, pattern: "nice", main: String(v), mono: false, note: "",
+                say: String(v), why, base,
+            }));
+    },
+};
+
+// Broadly known English words that hex can spell. 0 stands in for O, 5 for S.
+export const HEX_WORDS = [
+    "ACE", "ADD", "BAD", "BED", "BEE", "CAB", "DAD", "FAD", "FED",
+    "ABBA", "BABE", "BEAD", "BEEF", "CAFE", "DEAD", "DEAF", "DEED", "FACE", "FADE", "FEED",
+    "F00D", "C0DE", "C0C0A", "D0D0", "5AFE", "BA5E", "DECAF", "ACCEDE", "BEADED",
+    "DECADE", "FACADE", "DEFACE", "DEC0DE", "C0FFEE", "BA0BAB", "DEFACED",
+    "DEADBEEF", "CAFEBABE", "FEEDFACE", "BADC0FFEE",
+];
+
+// Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).
+export const NICE_NUMBERS = [
+    { v: 69, why: "nice", base: 7.5 },
+    { v: 42, why: "the answer to life, the universe, and everything", base: 6 },
+    { v: 420, why: "you know why", base: 6 },
+];
