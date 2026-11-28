@@ -151,3 +151,22 @@ test("lived-through and coincidence families", () => {
     assert.ok(life.some(e => e.headline === "Light from your birth is now 10 parsecs away"));
     assert.ok(life.some(e => e.headline === "Earth has spun 10,000 times since you were born"));
 });
+
+test("nothing comes round more often than once a month (round 7)", () => {
+    const b = Date.parse("1990-03-17T08:41:00");
+    const ev = computeEvents(b, b + 1 * YEAR, b + 40 * YEAR);
+    // No plain counts of units shorter than a month ("347 attoexbiweeks", every 8 days).
+    assert.ok(!ev.some(e => /attoexbiweeks? old$/.test(e.headline) && !/^You are (1|69|[1-9]0+|(\d)\2+) /.test(e.headline)));
+    assert.ok(!ev.some(e => e.unitId === "lunar" && !/^You are (69|[1-9]0+|(\d)\2+) /.test(e.headline)));
+    // Within one unit and kind, no two shown events less than 28 days apart
+    // (Friday the 13ths can be, in February and March; famous lifespans are people, not a series).
+    const last = new Map();
+    for (const e of ev) {
+        if (["calcount", "lifespan"].includes(e.pattern)) continue;
+        const key = `${e.unitId}/${e.pattern}`;
+        if (last.has(key)) assert.ok(e.t - last.get(key) >= 28 * DAY, `${e.headline} follows another ${key} within 28 days`);
+        last.set(key, e.t);
+    }
+    // One weekday series: the one you were born on.
+    assert.ok(ev.filter(e => e.pattern === "weekday").every(e => e.unitId === `weekday-${new Date(b).getDay()}`));
+});

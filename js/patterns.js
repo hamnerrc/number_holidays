@@ -91,7 +91,7 @@ export const PATTERNS = {
                 main: w, mono: true, note: "in hex",
                 say: w,
                 why: `${groupDigits(v)} in decimal`,
-                base: w.length >= 4 ? 7 : 6,
+                base: w === "BADA55" ? 7.5 : w.length >= 4 ? 7 : 6, // round 5: "really funny"
             }));
     },
 

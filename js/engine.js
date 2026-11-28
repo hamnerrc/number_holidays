@@ -27,6 +27,55 @@ export const DAY_CAP = 12;      // at most this many per day (the best ones)
 const MIN_AGE_MS = HOUR;        // ignore events in the first hour of life
 const MONTH_APPROX = 30.436875 * DAY;
 
+// Rule (round 7): a series that comes round more often than once a month isn't worth
+// celebrating ("347 attoexbiweeks", every 8 days). Below that step only its very nicest
+// numbers stay, and of two nice counts less than a month apart only the nicer one.
+const RARE_GAP = MONTH_APPROX;
+const countRank = n => (n === 1 ? 4 : n === 69 ? 3 : /^[1-9]0+$/.test(String(n)) ? 2 : /^(\d)\1+$/.test(String(n)) && n > 10 ? 1 : 0);
+const NICE_COUNTS = [1, 69, 1000]; // 1000 is never shown (the next prefix takes over) but outranks 999
+for (let d = 1; d <= 9; d++) NICE_COUNTS.push(10 * d, 100 * d, 11 * d, 111 * d);
+export function rareCount(n, stepMs) {
+    if (stepMs >= RARE_GAP) return true;
+    const r = countRank(n);
+    if (!r) return false;
+    return NICE_COUNTS.every(m => m === n || Math.abs(m - n) * stepMs >= RARE_GAP || countRank(m) < r);
+}
+// Counts 1–999 of a unit that survive the rule, in [lo, hi].
+function rareCounts(lo, hi, stepMs) {
+    if (stepMs >= RARE_GAP) { const out = []; for (let n = lo; n <= hi; n++) out.push(n); return out; }
+    return NICE_COUNTS.filter(n => n >= lo && n <= hi && rareCount(n, stepMs)).sort((a, b) => a - b);
+}
+// Distance, in units, to the nearest neighbour at least as nice in a pattern's series:
+// round 300 → 400 is 100; repdigit 333 → 444 is 111; 999 → 1,000 is 1.
+// "1 followed by zeros" and the sparse patterns (2ⁿ, hex words, towers) are exempt here.
+function seriesStep(c) {
+    if (c.pattern === "round") {
+        const k = Math.floor(Math.log10(c.v) + 1e-9);
+        return Math.round(c.v / 10 ** k) === 1 ? Infinity : 10 ** k;
+    }
+    if (c.pattern === "repdigit") {
+        const digits = c.main.replace(/\D/g, ""), L = digits.length, d = Number(digits[0]);
+        const ones = (10 ** L - 1) / 9, p = 10 ** (L - 1);
+        return Math.min(ones, ones * d - d * p, (d + 1) * p - ones * d);
+    }
+    return Infinity;
+}
+// Sparse series that still bunch up (BED and BEE weeks are a week apart; 3¹¹ and 5⁸
+// seconds 2.5 days): of members less than a month apart only the best stays. Decided on
+// the whole series, so the answer never depends on the window being computed.
+const thinCache = new Map();
+function thinned(key, cands, stepMs) {
+    if (thinCache.has(key)) return thinCache.get(key);
+    const kept = [];
+    for (const c of [...cands].sort((a, b) => b.base - a.base || a.v - b.v)) {
+        if (kept.every(k => Math.abs(k - c.v) * stepMs >= RARE_GAP)) kept.push(c.v);
+    }
+    const set = new Set(kept);
+    thinCache.set(key, set);
+    return set;
+}
+const THINNED = ["hex", "power", "factorial", "tower"];
+
 // ---------- calendar arithmetic (local time) ----------
 
 export function addDays(ms, n) {
@@ -94,6 +143,10 @@ function numericEvents(birth, from, to) {
         if (hi < 1) continue;
         for (const pid of unit.patterns) {
             for (const c of PATTERNS[pid](lo, hi)) {
+                // (A neighbour under a minute away just folds into it: 999,999,999 s into 1 gigasecond.)
+                const gap = seriesStep(c) * approx;
+                if (gap < RARE_GAP && gap >= MINUTE) continue;
+                if (THINNED.includes(pid) && !thinned(`${unit.id}/${pid}`, PATTERNS[pid](1, Infinity), approx).has(c.v)) continue;
                 const t = unitTime(unit, birth, c.v);
                 if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
                 const score = c.base * unit.factor;
@@ -169,10 +222,11 @@ function prefixedEvents(birth, from, to) {
         const counts = [];
         const nLo = Math.max(1, Math.ceil((from - birth) / u.ms - 1e-9));
         const nHi = Math.min(MAX_COUNT, Math.floor((to - birth) / u.ms + 1e-9));
-        for (let n = nLo; n <= nHi; n++) counts.push({ n, main: String(n), say: String(n), base: countScore(n), why: "" });
+        for (const n of rareCounts(nLo, nHi, u.ms)) counts.push({ n, main: String(n), say: String(n), base: countScore(n), why: "" });
         for (const tw of TOWERS) {
             // Towers only on single-prefix units ("3↑↑3 microseconds"), never stacked ones.
             if (tw.v <= MAX_COUNT || u.stacked) continue;
+            if (!thinned(`${u.single}/tower`, TOWERS.filter(x => x.v > MAX_COUNT), u.ms).has(tw.v)) continue;
             const t = birth + tw.v * u.ms;
             if (t >= from && t <= to) counts.push({ n: tw.v, main: tw.main, say: tw.say, base: tw.base, why: tw.why });
         }
@@ -239,13 +293,15 @@ function weekdayEvents(birth, from, to) {
     const out = [];
     const birthDay = startOfDay(birth);
     const bw = new Date(birth).getDay();
-    for (let w = 0; w < 7; w++) {
-        const first = addDays(birthDay, (w - bw + 7) % 7); // your 1st one (birthday counts)
+    // Only the weekday you were born on: the 1,000th of each weekday falls on seven days
+    // in a row, which is one thing said seven times.
+    for (const w of [bw]) {
+        const first = birthDay; // your 1st one is the day you were born
         const lo = Math.max(1, (from - first) / (7 * DAY) - 1);
         const hi = (to - first) / (7 * DAY) + 2;
         const cands = [...PATTERNS.round(lo, hi), ...PATTERNS.repdigit(lo, hi)];
         for (const c of cands) {
-            if (c.v < 100) continue;
+            if (c.v < 100 || seriesStep(c) * 7 * DAY < RARE_GAP) continue;
             const t = addDays(first, (c.v - 1) * 7);
             if (t + DAY <= from || t > to) continue;
             const isThousand = c.pattern === "round" && /^1,000/.test(c.main) && c.v >= 1000;
@@ -255,7 +311,7 @@ function weekdayEvents(birth, from, to) {
                 pre: "Your", main: ordinal(c.v), mono: false, note: "",
                 post: WEEKDAYS[w],
                 say: `your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
-                why: "",
+                why: `You were born on a ${WEEKDAYS[w]}`,
                 also: [], named: false,
                 headline: `Your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
             });
@@ -328,7 +384,7 @@ function lunarMonths(birth, from, to) {
     const out = [];
     const nLo = Math.max(1, Math.ceil((from - birth) / LUNAR_MONTH_MS));
     const nHi = Math.min(MAX_COUNT, Math.floor((to - birth) / LUNAR_MONTH_MS));
-    for (let n = nLo; n <= nHi; n++) {
+    for (const n of rareCounts(nLo, nHi, LUNAR_MONTH_MS)) {
         out.push({
             t: afterExact(birth, n * LUNAR_MONTH_MS), allDay: false, score: countScore(n), pattern: "lunar", unitId: "lunar",
             family: "lunar", pre: "You are", main: String(n), mono: false, note: "", post: "lunar months old",
@@ -402,12 +458,12 @@ function mixedRepeats(birth, from, to) {
 // ---------- counting words: "four score years", "a myriad days" ----------
 
 const SCORE_UNITS = [
-    { label: "hours", family: "hour", at: (b, n) => afterExact(b, n * HOUR) },
-    { label: "days", family: "day", at: (b, n) => addDays(b, n) },
-    { label: "weeks", family: "week", at: (b, n) => addDays(b, 7 * n) },
-    { label: "months", family: "month", at: (b, n) => addMonths(b, n) },
-    { label: "years", family: "year", at: (b, n) => addMonths(b, 12 * n) },
-    ...PLANETS.map(id => { const u = UNITS.find(x => x.id === id); return { label: u.label, family: id, at: (b, n) => afterExact(b, n * u.ms) }; }),
+    { label: "hours", family: "hour", ms: HOUR, at: (b, n) => afterExact(b, n * HOUR) },
+    { label: "days", family: "day", ms: DAY, at: (b, n) => addDays(b, n) },
+    { label: "weeks", family: "week", ms: 7 * DAY, at: (b, n) => addDays(b, 7 * n) },
+    { label: "months", family: "month", ms: MONTH_APPROX, at: (b, n) => addMonths(b, n) },
+    { label: "years", family: "year", ms: 12 * MONTH_APPROX, at: (b, n) => addMonths(b, 12 * n) },
+    ...PLANETS.map(id => { const u = UNITS.find(x => x.id === id); return { label: u.label, family: id, ms: u.ms, at: (b, n) => afterExact(b, n * u.ms) }; }),
 ];
 const NUMBER_WORDS = ["", "a", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
     "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -424,6 +480,8 @@ function wordEvents(birth, from, to) {
     };
     for (const u of SCORE_UNITS) {
         for (let n = 1; n <= 19; n++) {
+            // "a score of" and "four score" always; the rest only when scores are a month+ apart
+            if (n !== 1 && n !== 4 && 20 * u.ms < RARE_GAP) continue;
             const main = n === 1 ? "a score of" : `${NUMBER_WORDS[n]} score`;
             push(u.at(birth, 20 * n), main, u.label, n === 1 || n === 4 ? 7.5 : 7, u.family, `score-${u.label}`,
                 "1 score = 20");
@@ -482,7 +540,7 @@ function livedEvents(birth, from, to) {
         if (t <= birth) continue;
         n++;
         const inWindow = t >= from && t <= to;
-        if (inWindow && niceCount(n)) out.push(lived(t, n, "full moon", niceScore(n), "moon"));
+        if (inWindow && niceCount(n) && !/^9+$/.test(String(n))) out.push(lived(t, n, "full moon", niceScore(n), "moon"));
         if (perMonth.get(key) === 2) {
             blue++;
             if (inWindow) out.push(lived(t, blue, "blue moon", 7, "moon", "The second full moon in one calendar month"));
@@ -556,7 +614,7 @@ function parsecsAndSpins(birth, from, to) {
     }
     const lo = Math.max(1, Math.floor((from - birth) / SIDEREAL_DAY_MS)), hi = Math.ceil((to - birth) / SIDEREAL_DAY_MS);
     for (const c of [...PATTERNS.round(lo, hi), ...PATTERNS.repdigit(lo, hi)]) {
-        if (c.v < 1000) continue;
+        if (c.v < 1000 || seriesStep(c) * SIDEREAL_DAY_MS < RARE_GAP) continue;
         const t = afterExact(birth, c.v * SIDEREAL_DAY_MS);
         if (t < from || t > to) continue;
         out.push({

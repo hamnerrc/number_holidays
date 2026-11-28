@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v4 shipped** (2026-11-28). Six calibration rounds done (§4). Open problem: density
+> Status: **v5 shipped** (2026-11-28). Six calibration rounds plus the round 7 rarity rule (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -243,7 +243,27 @@ Stacked-prefix names supply over half of it (without them: ~27%).
 - **Fix:** exact-duration moments now subtract the 27 leap seconds (1972–2016).
 - Full moons and seasons: Meeus, Astronomical Algorithms (js/astro.js), within ~1 minute.
 
+### Round 7 rule (2026-11-28): nothing more often than once a month
+
+"A user would get sort of bored of seeing the very common attoexbiweeks… remove everything
+that happens more often than once a month (unless a very nice number). I would rather have
+fewer days of higher quality, and slowly build the site out with hundreds of rare things."
+
+- A series (one unit × one kind of number) whose members come round less than a month
+  apart keeps only its nicest numbers: 1, 69, round (300), repdigit (333), and of two nice
+  ones under a month apart only the nicer (1 > 69 > round > repdigit). So "347 attoexbiweeks"
+  (every 8 days) is gone; "300 attoexbiweeks" stays. Plain lunar-month counts are gone (29.5 d).
+- Pattern series: round numbers only where the next one is a month+ away (except 1 followed
+  by zeros); 999 before 1,000 is dropped unless it folds into the same minute; hex words,
+  powers and towers are thinned per unit so no two are under a month apart (BADA55 wins).
+- Weekday counts only for the weekday you were born on (the 1,000th of each weekday fell on
+  seven days in a row). "Two score days" etc. are gone; "a score of" and "four score" stay.
+- Coverage: 69.0% → 55.2% of days. Without stacked plain counts it would be ~19%, so the
+  plan now is to add many rare, high-quality things rather than fill days. `tools/frequency.js`
+  lists any series that still repeats within 28 days.
+
 ### Brainstorm queue
+- hundreds of rare things (each once in a while, never a stream), per round 7
 - events that recur on a fixed schedule instead of thinning out with age
 
 ## 5. Scheduling (even density)
@@ -289,6 +309,8 @@ js/ics.js           calendar export
 js/app.js           UI: live odometer stage, day-by-day agenda, click-to-feature
 tests/              node --test (npm test)
 tools/density.js    events/day by age, using the real engine
+tools/coverage.js   share of days with an event, by age band
+tools/frequency.js  series that repeat within 28 days (should only be infancy and lifespans)
 tools/calibrate.js  permissive sampler for rating rounds
 ```
 
