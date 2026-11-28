@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Number Holidays</title>
-    <meta name="description" content="The exact moments your age becomes a beautiful number.">
+    <meta name="description" content="When your age is a beautiful number.">
     <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#12110e" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='80' font-family='monospace'>2ⁿ</text></svg>">
@@ -19,21 +19,18 @@
 <main>
     <!-- First visit -->
     <section class="setup" id="setup" hidden>
-        <p class="kicker">Some day soon you'll be exactly</p>
-        <p class="setup-demo" id="setup-demo">1 gibisecond old</p>
-        <h1>The exact moments your age becomes a beautiful number.</h1>
+        <h1>When your age is a beautiful number</h1>
         <form class="birth" id="birth-form">
             <label class="field">
-                <span>Born on</span>
+                <span>Birth date</span>
                 <input type="date" id="birth-date" required>
             </label>
             <label class="field">
-                <span>at <em>(optional)</em></span>
+                <span>Time <em>(optional)</em></span>
                 <input type="time" id="birth-time" step="60">
             </label>
-            <button type="submit" class="go">Find my moments →</button>
+            <button type="submit" class="go">Go</button>
         </form>
-        <p class="fineprint">Stays in your browser. The time of birth makes second-level moments exact.</p>
     </section>
 
     <!-- The app -->
@@ -54,7 +51,7 @@
             <p class="when" id="when"></p>
             <p class="why" id="why"></p>
             <p class="also" id="also"></p>
-            <p class="warn" id="warn" hidden>No birth time set, so this could be off by up to 12 hours.</p>
+            <p class="warn" id="warn" hidden>No birth time set: could be off by up to 12 hours.</p>
             <button type="button" class="cal" id="cal">Add to calendar</button>
         </section>
 
@@ -72,7 +69,6 @@
 </main>
 
 <footer class="foot">
-    <p>Exact, real units only: seconds to Uranus years, atomic-clock ticks, SI and binary prefixes, your weekdays. No estimates. At most twelve a day.</p>
     <p><a href="https://github.com/hamnerrc/number_holidays">Source</a></p>
 </footer>
 

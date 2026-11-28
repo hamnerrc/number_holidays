@@ -41,7 +41,7 @@ export const UNITS = [
 
     { id: "beat", label: "Swatch .beats", kind: "exact", ms: 86.4 * SECOND, factor: 0.85, patterns: ["pow2", "round", "repdigit", "hex"] },
     { id: "cs", label: "caesium-133 ticks", kind: "exact", ms: SECOND / CS_HZ, factor: 0.9, patterns: ["pow2", "round"],
-        blurb: "the atomic-clock ticks that define the second" },
+        blurb: "9,192,631,770 per second" },
 
     // Light from the moment you were born: distance = age × c (c is exact).
     { id: "light-km", label: "km", kind: "exact", ms: (1000 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },

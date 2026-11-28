@@ -79,7 +79,7 @@ function numericEvents(birth, from, to) {
                 const light = unit.light;
                 out.push({
                     t, allDay: false, score, pattern: c.pattern, unitId: unit.id,
-                    pre: light ? "The light from the moment you were born is now" : "You are",
+                    pre: light ? "Light from your birth is now" : "You are",
                     main: c.main, mono: c.mono, note: c.note,
                     post: light ? `${unit.label} away` : `${unit.label} old`,
                     say: `${c.say} ${unit.label}${c.pattern === "hex" ? " (in hex)" : ""}`,
@@ -88,7 +88,7 @@ function numericEvents(birth, from, to) {
                     named: false,
                     track: { unitMs: approx, count: c.v, unit: unit.label },
                     headline: light
-                        ? `The light from your birth is now ${c.say} ${unit.label} away`
+                        ? `Light from your birth is now ${c.say} ${unit.label} away`
                         : `You are ${c.say} ${unit.label} old${c.pattern === "hex" ? " (in hex)" : ""}`,
                 });
             }
@@ -169,7 +169,7 @@ function prefixedEvents(birth, from, to) {
                 pre: "You are", main: c.main, mono: false, note: "",
                 post: `${name} old`,
                 say: `${c.say} ${name}`,
-                why: [c.why, `${u.def} · ${describeDuration(c.n * u.ms)}`].filter(Boolean).join(" · "),
+                why: [c.why, u.def].filter(Boolean).join(" · "),
                 also: [], named: true,
                 track: { unitMs: u.ms, count: c.n, unit: u.plural },
                 headline: `You are ${c.say} ${name} old`,
@@ -190,25 +190,17 @@ function planetBirthdays(birth, from, to) {
             const t = birth + n * u.ms;
             out.push({
                 t, allDay: false, score: 6.5, pattern: "planet", unitId: `${id}-birthday`,
-                pre: "Happy", main: ordinal(n), mono: false, note: "",
+                pre: "Your", main: ordinal(n), mono: false, note: "",
                 post: `${planet} birthday`,
                 say: `your ${ordinal(n)} ${planet} birthday`,
-                why: `one ${planet} year is ${groupDigits(Math.round(u.ms / DAY))} Earth days`,
+                why: `1 ${planet} year = ${groupDigits(Math.round(u.ms / DAY))} days`,
                 also: [], named: false,
                 track: { unitMs: u.ms, count: n, unit: `${planet} years` },
-                headline: `Happy ${ordinal(n)} ${planet} birthday`,
+                headline: `Your ${ordinal(n)} ${planet} birthday`,
             });
         }
     }
     return out;
-}
-
-function describeDuration(ms) {
-    if (ms >= 2 * JULIAN_YEAR) return `${(ms / JULIAN_YEAR).toFixed(2)} years`;
-    if (ms >= 2 * DAY) return `${groupDigits(Math.round(ms / DAY))} days`;
-    if (ms >= 2 * HOUR) return `${(ms / HOUR).toFixed(1)} hours`;
-    if (ms >= 2 * MINUTE) return `${(ms / MINUTE).toFixed(1)} minutes`;
-    return `${(ms / SECOND).toFixed(1)} seconds`;
 }
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -230,12 +222,12 @@ function weekdayEvents(birth, from, to) {
             const score = c.v < 1000 ? 6.5 : isThousand ? 8 : 7;
             out.push({
                 t, allDay: true, score, pattern: "weekday", unitId: `weekday-${w}`,
-                pre: "Today is your", main: ordinal(c.v), mono: false, note: "",
+                pre: "Your", main: ordinal(c.v), mono: false, note: "",
                 post: WEEKDAYS[w],
                 say: `your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
-                why: `counting every ${WEEKDAYS[w]} since you were born${w === bw ? " (you were born on one)" : ""}`,
+                why: "",
                 also: [], named: false,
-                headline: `Today is your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
+                headline: `Your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
             });
         }
     }
@@ -249,15 +241,14 @@ function lifespanEvents(birth, from, to) {
         const days = Math.round((Date.parse(p.died) - Date.parse(p.born)) / DAY);
         const t = addDays(birthDay, days);
         if (t + DAY <= from || t > to) continue;
-        const years = Math.floor(days / 365.2425);
         out.push({
             t, allDay: true, score: 7, pattern: "lifespan", unitId: "lifespan",
-            pre: "Today you're exactly as old as", main: p.name, mono: false, note: "",
+            pre: "As old as", main: p.name, mono: false, note: "",
             post: "ever got",
             say: `as old as ${p.name} ever got`,
-            why: `${p.name} lived ${groupDigits(days)} days, about ${years} years (${p.born.slice(0, 4)}–${p.died.slice(0, 4)}). Tomorrow you'll have outlived them.`,
+            why: `${p.born} to ${p.died}, ${groupDigits(days)} days`,
             also: [], named: false,
-            headline: `Today you're exactly as old as ${p.name} ever got`,
+            headline: `As old as ${p.name} ever got`,
         });
     }
     return out;

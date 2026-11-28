@@ -31,7 +31,7 @@ test("calendar months keep the day of month", () => {
 
 test("born on a Friday: that day is your 1st Friday", () => {
     const fri = Date.parse("1999-01-01T09:00:00"); // a Friday
-    const ev = computeEvents(fri, fri, fri + 30 * YEAR).find(e => e.headline === "Today is your 1,000th Friday");
+    const ev = computeEvents(fri, fri, fri + 30 * YEAR).find(e => e.headline === "Your 1,000th Friday");
     assert.ok(ev);
     assert.equal(Math.round((ev.t - Date.parse("1999-01-01T00:00:00")) / DAY), 999 * 7);
 });
@@ -85,8 +85,8 @@ test("prefixed counts: any whole number 1–999, never more", () => {
 });
 
 test("planet birthdays, power towers, and the per-day cap", () => {
-    assert.ok(life.some(e => e.headline === "Happy 100th Mercury birthday" || e.also.includes("your 100th Mercury birthday")));
-    assert.ok(life.some(e => e.headline === "Happy 1st Uranus birthday" || e.also.includes("your 1st Uranus birthday")));
+    assert.ok(life.some(e => e.headline === "Your 100th Mercury birthday" || e.also.includes("your 100th Mercury birthday")));
+    assert.ok(life.some(e => e.headline === "Your 1st Uranus birthday" || e.also.includes("your 1st Uranus birthday")));
     assert.ok(life.some(e => e.main === "9⁹" || e.also.some(a => a.startsWith("9⁹"))));
     const perDay = new Map();
     for (const e of life) perDay.set(new Date(e.t).toDateString(), (perDay.get(new Date(e.t).toDateString()) || 0) + 1);

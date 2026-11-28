@@ -7,7 +7,7 @@
 // Dropped: palindromes, squares/cubes, Fibonacci, digits of constants, counting digits,
 // niche memes, binary block/alternating art.
 
-import { sup, groupDigits, bigName, countWord } from "./format.js";
+import { sup, groupDigits, bigName } from "./format.js";
 
 const MIN_BITS = 5;
 
@@ -20,7 +20,7 @@ export const PATTERNS = {
                 v: 2 ** k, pattern: "pow2",
                 main: "1" + "0".repeat(k), mono: true, note: "in binary",
                 say: `2${sup(k)}`,
-                why: `a 1 followed by ${countWord(k)} 0s in binary`,
+                why: "",
                 base: k <= 40 ? (k >= 10 ? 9.5 : 8.5) : k <= 50 ? 8 : 6.5, // long strings are harder to say
             });
         }
@@ -36,7 +36,7 @@ export const PATTERNS = {
                 v, pattern: "ones",
                 main: "1".repeat(k), mono: true, note: "in binary",
                 say: `2${sup(k)} − 1`,
-                why: `${countWord(k)} 1s in a row in binary`,
+                why: "",
                 base: k <= 40 ? (k >= 10 ? 8 : 7) : k <= 50 ? 7 : 6,
             });
         }
@@ -54,7 +54,7 @@ export const PATTERNS = {
                     v, pattern: "round",
                     main: groupDigits(v), mono: false, note: "",
                     say: bigName(d, k),
-                    why: d === 1 ? "a perfectly round number" : "a round number",
+                    why: "",
                     base: d === 1 ? (k >= 3 ? 7.5 : 6.5) : 6,
                 });
             }
@@ -74,7 +74,7 @@ export const PATTERNS = {
                     v, pattern: "repdigit",
                     main: groupDigits(s), mono: false, note: "",
                     say: groupDigits(s),
-                    why: `${countWord(n)} ${d}s in a row`,
+                    why: "",
                     base: n >= 7 ? 7 : n >= 5 ? 6.5 : 6,
                 });
             }
@@ -90,7 +90,7 @@ export const PATTERNS = {
                 v, pattern: "hex",
                 main: w, mono: true, note: "in hex",
                 say: w,
-                why: `spells “${w.replace(/0/g, "O").replace(/5/g, "S")}” in hexadecimal (${groupDigits(v)} in decimal)`,
+                why: `${groupDigits(v)} in decimal`,
                 base: w.length >= 4 ? 7 : 6,
             }));
     },
@@ -125,15 +125,15 @@ export const HEX_WORDS = [
 export const TOWERS = [
     ...[3, 5, 6, 7, 9, 11, 12, 13, 14, 15].map(n => ({   // skip 2, 4, 8 (powers of 2) and 10 (round)
         v: n ** n, main: `${n}${sup(n)}`, say: `${n}${sup(n)}`,
-        why: `${n} to the ${n}th (${n}↑↑2) = ${groupDigits(n ** n)}`, base: 7,
+        why: `${n}↑↑2 = ${groupDigits(n ** n)}`, base: 7,
     })),
-    { v: 65536, main: "2↑↑4", say: "2↑↑4", why: "a power tower of four 2s: 2^2^2^2 = 65,536", base: 7.5 },
-    { v: 7625597484987, main: "3↑↑3", say: "3↑↑3", why: "a power tower of three 3s: 3^3^3 = 7,625,597,484,987", base: 7.5 },
+    { v: 65536, main: "2↑↑4", say: "2↑↑4", why: "2^2^2^2 = 65,536", base: 7.5 },
+    { v: 7625597484987, main: "3↑↑3", say: "3↑↑3", why: "3^3^3 = 7,625,597,484,987", base: 7.5 },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).
 export const NICE_NUMBERS = [
-    { v: 69, why: "nice", base: 7.5 },
-    { v: 42, why: "the answer to life, the universe, and everything", base: 6 },
-    { v: 420, why: "you know why", base: 6 },
+    { v: 69, why: "", base: 7.5 },
+    { v: 42, why: "", base: 6 },
+    { v: 420, why: "", base: 6 },
 ];

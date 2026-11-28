@@ -79,32 +79,12 @@ main, .bar, .foot { width: min(1100px, 100%); margin: 0 auto; padding-left: var(
 
 .setup { padding: clamp(40px, 12vh, 120px) 0 80px; max-width: 820px; }
 
-.kicker {
-    font-size: 0.8rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--muted);
-}
-
-.setup-demo {
-    font-family: var(--serif);
-    font-size: clamp(2.6rem, 9vw, 6.2rem);
-    line-height: 1;
-    letter-spacing: -0.03em;
-    color: var(--accent);
-    margin: 10px 0 28px;
-    min-height: 1em;
-    transition: opacity 0.4s;
-}
-
 .setup h1 {
     font-family: var(--serif);
     font-weight: 400;
-    font-size: clamp(1.4rem, 3.4vw, 2rem);
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    max-width: 24ch;
-    margin-bottom: 40px;
+    font-size: clamp(1.3rem, 3vw, 1.7rem);
+    line-height: 1.25;
+    margin-bottom: 36px;
 }
 
 .birth { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; }
@@ -139,7 +119,6 @@ main, .bar, .foot { width: min(1100px, 100%); margin: 0 auto; padding-left: var(
 }
 .go:hover { background: var(--accent); }
 
-.fineprint { margin-top: 18px; font-size: 0.82rem; color: var(--faint); }
 
 /* ---------- stage (the hero) ---------- */
 
@@ -235,7 +214,7 @@ main, .bar, .foot { width: min(1100px, 100%); margin: 0 auto; padding-left: var(
 .when { margin-top: 26px; font-size: 1.05rem; }
 .why { margin-top: 4px; color: var(--muted); max-width: 62ch; }
 .also { margin-top: 4px; color: var(--faint); font-size: 0.88rem; max-width: 62ch; }
-.also:empty { display: none; }
+.also:empty, .why:empty { display: none; }
 .warn { margin-top: 8px; color: var(--accent); font-size: 0.85rem; }
 
 .cal {
@@ -335,6 +314,3 @@ main, .bar, .foot { width: min(1100px, 100%); margin: 0 auto; padding-left: var(
     .item-name { font-size: 1.15rem; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .setup-demo { transition: none; }
-}

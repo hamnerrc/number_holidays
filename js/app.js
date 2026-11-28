@@ -225,20 +225,6 @@ function showMore() {
 
 // ---------- setup ----------
 
-const DEMOS = ["1 gibisecond old", "68 hectodays old", "your 1,000th Friday", "9⁹ seconds old",
-    "3↑↑3 microseconds old", "C0FFEE minutes old, in hex", "1 millicentury old", "on your 100th Mercury birthday",
-    "as old as Mozart ever got", "1 gigasecond old"];
-let demoTimer = 0;
-function runDemo() {
-    let i = 0;
-    const node = $("setup-demo");
-    clearInterval(demoTimer);
-    demoTimer = setInterval(() => {
-        node.style.opacity = 0;
-        setTimeout(() => { i = (i + 1) % DEMOS.length; node.textContent = DEMOS[i]; node.style.opacity = 1; }, 400);
-    }, 2400);
-}
-
 function showSetup(prefill) {
     cancelAnimationFrame(raf);
     $("app").hidden = true;
@@ -249,11 +235,9 @@ function showSetup(prefill) {
         $("birth-time").value = prefill.time;
     }
     $("birth-date").max = new Date().toISOString().slice(0, 10);
-    runDemo();
 }
 
 function showApp(birth) {
-    clearInterval(demoTimer);
     $("setup").hidden = true;
     $("app").hidden = false;
     build(birth);

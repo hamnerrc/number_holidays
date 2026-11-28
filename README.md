@@ -1,6 +1,6 @@
 # Number Holidays
 
-The exact moments your age becomes a beautiful number: 1 gibisecond (2³⁰ seconds, a 1 and thirty 0s in binary), 68 hectodays, 3↑↑3 microseconds, your 1,000th Friday, your 131st Mercury birthday, C0FFEE minutes in hex.
+When your age is a beautiful number: 1 gibisecond (2³⁰ seconds, a 1 and thirty 0s in binary), 68 hectodays, 3↑↑3 microseconds, your 1,000th Friday, your 131st Mercury birthday, C0FFEE minutes in hex.
 
 Live: https://hamnerrc.github.io/number_holidays/
 
