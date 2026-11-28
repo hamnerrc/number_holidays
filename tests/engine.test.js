@@ -293,3 +293,10 @@ test("round 15: every unit once, π and e with prefixes, a century of months, zo
         "You've now lived through all 12 animals of the Chinese zodiac", "Your 300th birthday, counting every planet",
         "Your 100th eclipse", "You are 5,318,008 minutes old"]) assert.ok(life.includes(h), h);
 });
+
+test("round 16: 69,420 hours, 404 weeks, 232,792,560 seconds, great conjunctions", () => {
+    const b = Date.parse("1990-03-17T08:41:00");
+    const life = computeEvents(b, b, b + 90 * YEAR).flatMap(e => [e.headline, ...e.also]);
+    for (const h of ["You are 69,420 hours old", "You are 404 weeks old", "You are 232,792,560 seconds old",
+        "Your 1st great conjunction of Jupiter and Saturn", "Your 2nd great conjunction of Jupiter and Saturn"]) assert.ok(life.includes(h), h);
+});

@@ -195,6 +195,10 @@ export const FAMOUS = [
     // Round 15.
     { v: 80085, unit: "h", main: "80,085", why: "80085 reads BOOBS on a calculator" },
     { v: 8008135, unit: "min", main: "8,008,135", why: "8008135 reads BOOBIES on a calculator" },
+    // Round 16.
+    { v: 69420, unit: "h", main: "69,420", why: "69 and 420, the two joke numbers, as one" },
+    { v: 404, unit: "wk", main: "404", why: "404: the web's \"page not found\" error" },
+    { v: 232792560, unit: "s", main: "232,792,560", why: "The smallest number divisible by every number from 1 to 20" },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).

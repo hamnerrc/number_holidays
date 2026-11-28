@@ -992,6 +992,12 @@ function roundNineMisc(birth, from, to) {
     return out;
 }
 
+// Great conjunctions of Jupiter and Saturn, 1901–2100, in right ascension (Wikipedia,
+// "Great conjunction", list of great conjunctions 1200 to 2400). 1940–41 and 1980–81 were triple.
+const GREAT_CONJUNCTIONS = [[1901, 11, 28], [1921, 9, 8], [1940, 8, 6], [1940, 10, 21], [1941, 2, 14], [1961, 2, 18],
+    [1981, 1, 1], [1981, 3, 6], [1981, 7, 25], [2000, 5, 28], [2020, 12, 21], [2040, 11, 4], [2060, 4, 8], [2080, 3, 15],
+    [2100, 9, 18]].map(([y, m, d]) => new Date(y, m - 1, d).getTime());
+
 // Round 13: one-time milestones of your whole life so far.
 function lifeMilestones(birth, from, to) {
     const out = [];
@@ -1055,6 +1061,12 @@ function lifeMilestones(birth, from, to) {
             });
         });
     }
+    // Great conjunctions of Jupiter and Saturn you've lived through (round 16), every one.
+    GREAT_CONJUNCTIONS.filter(t => t > startOfDay(birth)).forEach((t, i) => {
+        if (inWindow(t)) out.push(allDayEvent(t, "life", "great-conjunction", "life", "Your", ordinal(i + 1),
+            "great conjunction of Jupiter and Saturn", "Jupiter and Saturn line up in the sky about every 20 years (dates in right ascension)", 6.5,
+            `Your ${ordinal(i + 1)} great conjunction of Jupiter and Saturn`));
+    });
     // Eclipses you've lived through, at nice counts (round 15).
     eclipsesBetween(birth, to).forEach((e, i) => {
         const n = i + 1;
