@@ -14,8 +14,9 @@
 
 import { UNITS, PREFIXES, BINARY_PREFIXES, PREFIX_BASES, PLANETS, TIME } from "./units.js";
 import { PATTERNS, TOWERS, FAMOUS } from "./patterns.js";
+import { fullMoonsBetween, seasons } from "./astro.js";
 import { rdFromLocal, localFromRd, hebrewFromFixed, hebrewBirthday, islamicFromFixed, fixedFromIslamic,
-    julianFromFixed, fixedFromJulian } from "./calendars.js";
+ } from "./calendars.js";
 import { LIFESPANS } from "./lifespans.js";
 import { ordinal, groupDigits, sup } from "./format.js";
 
@@ -283,7 +284,8 @@ function lifespanEvents(birth, from, to) {
     return out;
 }
 
-// ---------- calendar birthdays: Hebrew, tabular Islamic, Julian (exact arithmetic) ----------
+// ---------- calendar birthdays: Hebrew, tabular Islamic (exact arithmetic) ----------
+// (No Julian-calendar birthdays: from 1900 to 2099 they fall on the Gregorian birthday itself.)
 
 const HEBREW_MONTHS = ["", "Nisan", "Iyyar", "Sivan", "Tammuz", "Av", "Elul", "Tishri", "Marheshvan", "Kislev",
     "Tevet", "Shevat", "Adar", "Adar II"];
@@ -314,11 +316,6 @@ function calendarBirthdays(birth, from, to) {
     const iWhy = `Born ${ib.d} ${ISLAMIC_MONTHS[ib.m]} ${ib.y} in the tabular Islamic calendar`;
     for (let y = Math.max(ib.y + 1, islamicFromFixed(fromRd).y - 1); y <= islamicFromFixed(toRd).y + 1; y++) {
         push(fixedFromIslamic(y, ib.m, ib.d), y - ib.y, "Islamic", iWhy);
-    }
-    const jb = julianFromFixed(brd);
-    const jWhy = `Born ${jb.d} ${MONTH_NAMES[jb.m]} ${jb.y} in the Julian calendar`;
-    for (let y = Math.max(jb.y + 1, julianFromFixed(fromRd).y - 1); y <= julianFromFixed(toRd).y + 1; y++) {
-        push(fixedFromJulian(y, jb.m, jb.d), y - jb.y, "Julian calendar", jWhy);
     }
     return out;
 }
@@ -459,6 +456,119 @@ function famousEvents(birth, from, to) {
     return out;
 }
 
+// ---------- lived through: full moons, blue moons, seasons ----------
+// Real astronomical instants (js/astro.js), not averages. Counted only at interesting
+// numbers (500th, 333rd), except blue moons, which are rare enough to count every one.
+
+const niceCount = n => n >= 100 && (/^[1-9]0+$/.test(String(n)) || /^(\d)\1+$/.test(String(n)));
+const niceScore = n => (/^[1-9]0+$/.test(String(n)) ? 7 : 6.5);
+
+function lived(t, n, what, score, family, why = "") {
+    return {
+        t, allDay: false, score, pattern: "lived", unitId: what, family, pre: "Your", main: ordinal(n), mono: false,
+        note: "", post: what, say: `your ${ordinal(n)} ${what}`, why, also: [], named: false,
+        headline: `Your ${ordinal(n)} ${what}`,
+    };
+}
+
+function livedEvents(birth, from, to) {
+    const out = [];
+    const moons = fullMoonsBetween(birth - 32 * DAY, to);
+    let n = 0, blue = 0;
+    const perMonth = new Map();
+    for (const t of moons) {
+        const d = new Date(t), key = d.getFullYear() * 12 + d.getMonth();
+        perMonth.set(key, (perMonth.get(key) || 0) + 1);
+        if (t <= birth) continue;
+        n++;
+        const inWindow = t >= from && t <= to;
+        if (inWindow && niceCount(n)) out.push(lived(t, n, "full moon", niceScore(n), "moon"));
+        if (perMonth.get(key) === 2) {
+            blue++;
+            if (inWindow) out.push(lived(t, blue, "blue moon", 7, "moon", "The second full moon in one calendar month"));
+        }
+    }
+    let s = 0, sol = 0, eq = 0;
+    for (let y = new Date(birth).getFullYear(); y <= new Date(to).getFullYear(); y++) {
+        seasons(y).forEach((t, i) => {
+            if (t <= birth) return;
+            s++;
+            const solstice = i % 2 === 1;
+            if (solstice) sol++; else eq++;
+            if (t < from || t > to) return;
+            if (niceCount(s)) out.push(lived(t, s, "season", niceScore(s) - 0.5, "season"));
+            const c = solstice ? sol : eq;
+            if (niceCount(c)) out.push(lived(t, c, solstice ? "solstice" : "equinox", niceScore(c) - 0.5, "season"));
+        });
+    }
+    return out;
+}
+
+// ---------- your birthday's weekday and your birth year's calendar ----------
+
+function calendarCoincidences(birth, from, to) {
+    const out = [];
+    const b = new Date(birth), bw = b.getDay(), by = b.getFullYear();
+    const leap = y => new Date(y, 1, 29).getMonth() === 1;
+    for (let y = 1; addMonths(birth, 12 * y) <= to + DAY; y++) {
+        const day = startOfDay(addMonths(birth, 12 * y));
+        if (day + DAY <= from || day > to || new Date(day).getDay() !== bw) continue;
+        out.push({
+            t: day, allDay: true, score: 7, pattern: "coincidence", unitId: "birthday-weekday", family: "coincidence",
+            pre: "Your birthday is on a", main: WEEKDAYS[bw], mono: false, note: "", post: "like the day you were born",
+            say: `your birthday on a ${WEEKDAYS[bw]}`, why: "", also: [], named: false,
+            headline: `Your birthday is on a ${WEEKDAYS[bw]}, like the day you were born`,
+        });
+    }
+    for (let y = by + 1; y <= new Date(to).getFullYear(); y++) {
+        if (new Date(y, 0, 1).getDay() !== new Date(by, 0, 1).getDay() || leap(y) !== leap(by)) continue;
+        const t = new Date(y, 0, 1).getTime();
+        if (t + DAY <= from || t > to) continue;
+        out.push({
+            t, allDay: true, score: 7, pattern: "coincidence", unitId: "calendar-repeat", family: "coincidence",
+            pre: `${y} has the same calendar as`, main: String(by), mono: false, note: "", post: "your birth year",
+            say: `${y} has your birth year's calendar`, why: "", also: [], named: false,
+            headline: `${y} has the same calendar as ${by}, your birth year`,
+        });
+    }
+    return out;
+}
+
+// ---------- light from your birth, in parsecs; Earth's spins ----------
+// 1 parsec = 648,000/π au exactly; c is exact. A sidereal day is 86,164.0905 s (measured).
+const PARSEC_LIGHT_MS = (648000 / Math.PI) * 149597870700 / 299792458 * SECOND;
+const SIDEREAL_DAY_MS = 86164.0905 * SECOND;
+
+function parsecsAndSpins(birth, from, to) {
+    const out = [];
+    for (let n = Math.max(1, Math.floor((from - birth) / PARSEC_LIGHT_MS)); ; n++) {
+        const t = afterExact(birth, n * PARSEC_LIGHT_MS);
+        if (t > to) break;
+        if (t < from) continue;
+        out.push({
+            t, allDay: false, score: 7, pattern: "parsec", unitId: "parsec", family: "light",
+            pre: "Light from your birth is now", main: String(n), mono: false, note: "",
+            post: n === 1 ? "parsec away" : "parsecs away", say: `${n} parsec${n === 1 ? "" : "s"}`,
+            why: "1 parsec = 648,000/π astronomical units, about 3.26 light-years", also: [], named: false,
+            track: { unitMs: PARSEC_LIGHT_MS, count: n, unit: "parsecs" },
+            headline: `Light from your birth is now ${n} parsec${n === 1 ? "" : "s"} away`,
+        });
+    }
+    const lo = Math.max(1, Math.floor((from - birth) / SIDEREAL_DAY_MS)), hi = Math.ceil((to - birth) / SIDEREAL_DAY_MS);
+    for (const c of [...PATTERNS.round(lo, hi), ...PATTERNS.repdigit(lo, hi)]) {
+        if (c.v < 1000) continue;
+        const t = afterExact(birth, c.v * SIDEREAL_DAY_MS);
+        if (t < from || t > to) continue;
+        out.push({
+            t, allDay: false, score: c.pattern === "round" ? 6.5 : 6, pattern: "spin", unitId: "spin", family: "spin",
+            pre: "Earth has spun", main: groupDigits(c.v), mono: false, note: "", post: "times since you were born",
+            say: `${groupDigits(c.v)} spins of the Earth`, why: "1 spin relative to the stars = 23 h 56 min 4.09 s",
+            also: [], named: false, headline: `Earth has spun ${groupDigits(c.v)} times since you were born`,
+        });
+    }
+    return out;
+}
+
 // ---------- merge + public API ----------
 
 // Duplicate times keep only the best event. "Same time" means the same clock minute
@@ -566,6 +676,9 @@ export function computeEvents(birth, from, to) {
         ...mixedRepeats(birth, dayFrom, dayTo),
         ...wordEvents(birth, dayFrom, dayTo),
         ...famousEvents(birth, dayFrom, dayTo),
+        ...livedEvents(birth, dayFrom, dayTo),
+        ...calendarCoincidences(birth, dayFrom, dayTo),
+        ...parsecsAndSpins(birth, dayFrom, dayTo),
     ]));
     return all.filter(e => (e.allDay ? e.t + DAY > from : e.t >= from) && e.t <= to);
 }

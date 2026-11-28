@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v3 shipped** (2026-11-28). Five calibration rounds done (§4). Open problem: density
+> Status: **v4 shipped** (2026-11-28). Six calibration rounds done (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -228,6 +228,21 @@ Deep research (`reports/Daily cool age sources.md`) plus a rating page. Results:
 Coverage now (`tools/coverage.js`): 68.8% of days 0–90; ~100% to age 10, ~55% after 40.
 Stacked-prefix names supply over half of it (without them: ~27%).
 
+### Calibration round 6 (2026-11-28): second research round + critical thinking
+
+- **In:** small-base powers ("7¹¹ seconds"), more repeats ("31 years, 31 weeks") as long
+  as they don't saturate, full moons (actual instants; 500th: 7), seasons/solstices (6),
+  blue moons (7), birthday on your birth weekday (7), your birth year's calendar returning (7),
+  light in parsecs (7), Earth's spins (6). Lived-through counts only at interesting numbers.
+- **Out:** age-equals-the-date coincidences and birth-date numbers ("too many large
+  inelegant integers"), decimal ages, golden (4) and Beddian (2) birthdays, same-digit
+  tails (1–2), years-and-days after 59 (4), clock readouts ("too random"), countdowns (0),
+  time since last birthday (0), Year-2038/GPS captions (1), a mole of femtoseconds (5).
+- **Correction:** Julian-calendar birthdays removed. From 1900 to 2099 they fall on the
+  Gregorian birthday itself (round 5 wrongly said "13 days later").
+- **Fix:** exact-duration moments now subtract the 27 leap seconds (1972–2016).
+- Full moons and seasons: Meeus, Astronomical Algorithms (js/astro.js), within ~1 minute.
+
 ### Brainstorm queue
 - events that recur on a fixed schedule instead of thinning out with age
 
@@ -267,6 +282,7 @@ js/units.js         exact unit catalog + SI prefixes and prefix bases
 js/patterns.js      pattern families (pow2, ones, round, repdigit, hex, nice) + scores
 js/lifespans.js     famous lifespans (exact dates)
 js/calendars.js     Hebrew, tabular Islamic, Julian conversions (Calendrical Calculations)
+js/astro.js         full moons, equinoxes, solstices (Meeus)
 js/engine.js        computeEvents(birth, from, to): generate, gate, merge
 js/format.js        number words, superscripts, countdowns
 js/ics.js           calendar export

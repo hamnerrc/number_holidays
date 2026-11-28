@@ -106,7 +106,8 @@ test("calendar birthdays: born 2000-01-01 (23 Tevet 5760) -> 23 Tevet each Hebre
         assert.equal(h.m, 10);
         assert.equal(h.d, 23);
     }
-    assert.ok(life.some(e => e.headline === "Your 1st Julian calendar birthday"));
+    assert.ok(!life.some(e => /Julian/.test(e.headline)), "Julian birthdays equal Gregorian ones 1900–2099");
+    assert.ok(life.some(e => e.headline === "Your 1st Islamic birthday"));
 });
 
 test("round 5 families exist; Swatch beats are gone", () => {
@@ -138,4 +139,15 @@ test("leap seconds: born before 1972 gets all 27; born after 2017 gets none", as
     const old = Date.parse("1960-05-05T00:00:00Z"), young = Date.parse("2018-01-01T00:00:00Z");
     assert.equal(afterExact(old, 2e12) - old, 2e12 - 27000);
     assert.equal(afterExact(young, 1e12) - young, 1e12);
+});
+
+test("lived-through and coincidence families", () => {
+    assert.ok(life.some(e => e.headline === "Your 500th full moon"));
+    assert.ok(life.some(e => /blue moon$/.test(e.headline)));
+    assert.ok(life.some(e => e.headline === "Your 100th season"));
+    assert.ok(life.some(e => e.headline === "Your birthday is on a Saturday, like the day you were born"));
+    const cal = "2028 has the same calendar as 2000, your birth year"; // on Jan 1, so it may share the birthday's day
+    assert.ok(life.some(e => e.headline === cal || e.also.includes(cal)));
+    assert.ok(life.some(e => e.headline === "Light from your birth is now 10 parsecs away"));
+    assert.ok(life.some(e => e.headline === "Earth has spun 10,000 times since you were born"));
 });
