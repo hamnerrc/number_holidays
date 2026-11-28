@@ -152,3 +152,25 @@ export function chineseNewYear(year) {
 }
 export const ZODIAC_ANIMALS = ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"];
 export const ZODIAC_ELEMENTS = ["Wood", "Wood", "Fire", "Fire", "Earth", "Earth", "Metal", "Metal", "Water", "Water"];
+
+// Day d of Chinese month m (no leap months) in the Chinese year that starts in Gregorian
+// year `year`, e.g. the Mid-Autumn Festival (8/15). In a 13-month year, the first month
+// with no major solar term is the leap month and repeats the previous month's number.
+export function chineseDate(year, m, d) {
+    const ny = chineseNewYear(year), nyDay = Math.round(Date.UTC(ny.y, ny.m - 1, ny.d) / 86400000);
+    const s1 = winterSolsticeOnOrBefore(nyDay), s2 = winterSolsticeOnOrBefore(s1 + 370);
+    const m11a = newMoonBefore(s1 + 1), m11b = newMoonBefore(s2 + 1);
+    let leapStart = null;
+    if (Math.round((m11b - m11a) / MEAN_SYNODIC) === 13) {
+        for (let x = newMoonOnOrAfter(m11a + 1); x < m11b; x = newMoonOnOrAfter(x + 1)) {
+            if (noMajorTerm(x)) { leapStart = x; break; }
+        }
+    }
+    let start = nyDay, month = 1;
+    while (month < m) {
+        start = newMoonOnOrAfter(start + 1);
+        if (start !== leapStart) month++;
+    }
+    const day = new Date((start + d - 1) * 86400000);
+    return { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate() };
+}

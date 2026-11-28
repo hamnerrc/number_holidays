@@ -124,3 +124,51 @@ export function seasons(year) {
         return jdeToMs(jde0 + (0.00001 * S) / dl);
     });
 }
+
+// Eclipses (Meeus ch. 54). For each new moon (solar) or full moon (lunar) near a node:
+// the instant of greatest eclipse and its kind, as seen from anywhere on Earth.
+// Penumbral lunar eclipses are left out: they are hard to notice.
+function eclipseAt(k, solar) {
+    const T = k / 1236.85;
+    const jde0 = 2451550.09766 + 29.530588861 * k + 0.00015437 * T ** 2 - 0.00000015 * T ** 3 + 0.00000000073 * T ** 4;
+    const F = 160.7108 + 390.67050284 * k - 0.0016118 * T ** 2 - 0.00000227 * T ** 3 + 0.000000011 * T ** 4;
+    if (Math.abs(sin(F)) > 0.36) return null;
+    const M = 2.5534 + 29.1053567 * k - 0.0000014 * T ** 2 - 0.00000011 * T ** 3;
+    const Mp = 201.5643 + 385.81693528 * k + 0.0107582 * T ** 2 + 0.00001238 * T ** 3 - 0.000000058 * T ** 4;
+    const Om = 124.7746 - 1.56375588 * k + 0.0020672 * T ** 2 + 0.00000215 * T ** 3;
+    const E = 1 - 0.002516 * T - 0.0000074 * T ** 2;
+    const F1 = F - 0.02665 * sin(Om), A1 = 299.77 + 0.107408 * k - 0.009173 * T ** 2;
+    const jde = jde0 + (solar ? -0.4075 * sin(Mp) + 0.1721 * E * sin(M) : -0.4065 * sin(Mp) + 0.1727 * E * sin(M))
+        + 0.0161 * sin(2 * Mp) - 0.0097 * sin(2 * F1) + 0.0073 * E * sin(Mp - M) - 0.005 * E * sin(Mp + M)
+        - 0.0023 * sin(Mp - 2 * F1) + 0.0021 * E * sin(2 * M) + 0.0012 * sin(Mp + 2 * F1) + 0.0006 * E * sin(2 * Mp + M)
+        - 0.0004 * sin(3 * Mp) - 0.0003 * E * sin(M + 2 * F1) + 0.0003 * sin(A1) - 0.0002 * E * sin(M - 2 * F1)
+        - 0.0002 * E * sin(2 * Mp - M) - 0.0002 * sin(Om);
+    const P = 0.207 * E * sin(M) + 0.0024 * E * sin(2 * M) - 0.0392 * sin(Mp) + 0.0116 * sin(2 * Mp)
+        - 0.0073 * E * sin(Mp + M) + 0.0067 * E * sin(Mp - M) + 0.0118 * sin(2 * F1);
+    const Q = 5.2207 - 0.0048 * E * cos(M) + 0.002 * E * cos(2 * M) - 0.3299 * cos(Mp)
+        - 0.006 * E * cos(Mp + M) + 0.0041 * E * cos(Mp - M);
+    const W = Math.abs(cos(F1));
+    const g = (P * cos(F1) + Q * sin(F1)) * (1 - 0.0048 * W), ag = Math.abs(g);
+    const u = 0.0059 + 0.0046 * E * cos(M) - 0.0182 * cos(Mp) + 0.0004 * cos(2 * Mp) - 0.0005 * cos(M + Mp);
+    const t = jdeToMs(jde);
+    if (solar) {
+        if (ag > 1.5433 + u) return null;
+        if (ag > 0.9972) return { t, kind: "partial solar" }; // (non-central total/annular ones are vanishingly rare)
+        if (u < 0) return { t, kind: "total solar" };
+        if (u > 0.0047) return { t, kind: "annular solar" };
+        return { t, kind: u < 0.00464 * Math.sqrt(1 - g * g) ? "hybrid solar" : "annular solar" };
+    }
+    const umbral = (1.0128 - u - ag) / 0.545;
+    if (umbral > 1) return { t, kind: "total lunar" };
+    if (umbral > 0) return { t, kind: "partial lunar" };
+    return null;
+}
+export function eclipsesBetween(fromMs, toMs) {
+    const k0 = Math.floor(((fromMs - Date.UTC(2000, 0, 6)) / 86400000) / 29.530588861) - 2;
+    const out = [];
+    for (let k = k0; ; k++) {
+        if (jdeToMs(2451550.09766 + 29.530588861 * k) > toMs + 2 * 86400000) break;
+        for (const e of [eclipseAt(k, true), eclipseAt(k + 0.5, false)]) if (e && e.t >= fromMs && e.t <= toMs) out.push(e);
+    }
+    return out;
+}

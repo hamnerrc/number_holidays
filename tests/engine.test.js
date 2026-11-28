@@ -213,3 +213,18 @@ test("round 9: coincidences, stars, π, hex-years, zodiac, holidays, Mercury at 
     const l = Date.parse("1996-02-29T12:00:00");
     assert.ok(computeEvents(l, l + 39 * YEAR, l + 41 * YEAR).some(x => x.headline === "Your 10th real birthday"));
 });
+
+test("round 10: eclipses, Mid-Autumn, sky and calendar coincidences on birthdays, dog years, e decades", async () => {
+    const { eclipsesBetween } = await import("../js/astro.js");
+    const { chineseDate } = await import("../js/calendars.js");
+    const kinds = eclipsesBetween(Date.UTC(2024, 0, 1), Date.UTC(2025, 0, 1)).map(e => [new Date(e.t).toISOString().slice(0, 10), e.kind]);
+    assert.deepEqual(kinds, [["2024-04-08", "total solar"], ["2024-09-18", "partial lunar"], ["2024-10-02", "annular solar"]]);
+    for (const [y, m, d] of [[2017, 10, 4], [2020, 10, 1], [2025, 10, 6]]) assert.deepEqual(chineseDate(y, 8, 15), { y, m, d });
+    const at = (iso, a, z) => { const b = Date.parse(iso); return computeEvents(b, b + a * YEAR, b + z * YEAR).map(e => e.headline); };
+    assert.ok(at("1990-04-08T12:00:00", 33, 35).includes("A total solar eclipse on your 34th birthday"));
+    assert.ok(at("1990-08-30T12:00:00", 32, 34).includes("A blue moon on your 33rd birthday"));
+    assert.ok(at("1990-10-06T12:00:00", 34, 36).includes("Your 35th birthday is on the Mid-Autumn Festival"));
+    const life = at("1990-03-17T08:41:00", 0, 90);
+    for (const h of ["Your 76th birthday is also your 76th Hebrew birthday", "Your 18th Venus birthday is a Friday the 13th",
+        "A new moon on your 28th birthday", "You are 100 dog years old", "You are e decades old"]) assert.ok(life.includes(h), h);
+});

@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v7 shipped** (2026-11-28). Calibration rounds 1–6 and 9, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v8 shipped** (2026-11-28). Calibration rounds 1–6, 9 and 10, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -299,6 +299,17 @@ no more than (2·1/N)% of the holidays."
 - New code: new moons and solar longitude (Meeus ch. 49, 25), Chinese New Year (Calendrical
   Calculations ch. 19; checked against 14 known dates, including the 2033/2034 leap-month case).
 - Coverage 6.7% of days; about 30 holidays a year for an adult.
+
+### Calibration round 10 (2026-11-28): more coincidences
+
+- **In (7–8):** dog years at nice counts (8), birthdays from two calendars on one day (Hebrew,
+  Islamic, Earth and planets together), planet birthdays on Friday the 13th, an eclipse on your
+  birthday (solar or umbral lunar, Meeus ch. 54, checked against 2022–2026), a blue moon, a new
+  moon, a solstice or equinox on your birthday, e decades, and six more holidays on your
+  birthday: Yom Kippur, Mardi Gras, Good Friday, Eid al-Fitr (tabular), the Mid-Autumn
+  Festival (Chinese 8/15 with leap months; checked against 10 years), US Labor Day.
+- **Out:** φ and τ decades (2), famous durations like the 10,000-hour rule (2), milestones on
+  Friday the 13th (3, "not related to the user at all").
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

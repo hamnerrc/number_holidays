@@ -14,9 +14,9 @@
 
 import { UNITS, PREFIXES, BINARY_PREFIXES, PREFIX_BASES, PLANETS, TIME } from "./units.js";
 import { PATTERNS, TOWERS, FAMOUS } from "./patterns.js";
-import { fullMoonsBetween, seasons } from "./astro.js";
+import { fullMoonsBetween, newMoonsBetween, seasons, eclipsesBetween } from "./astro.js";
 import { rdFromLocal, localFromRd, hebrewFromFixed, hebrewBirthday, islamicFromFixed, fixedFromIslamic,
-    fixedFromHebrew, chineseNewYear, ZODIAC_ANIMALS, ZODIAC_ELEMENTS } from "./calendars.js";
+    fixedFromHebrew, chineseNewYear, chineseDate, ZODIAC_ANIMALS, ZODIAC_ELEMENTS } from "./calendars.js";
 import { LIFESPANS } from "./lifespans.js";
 import { ordinal, groupDigits, sup } from "./format.js";
 
@@ -665,9 +665,17 @@ function birthdayCoincidences(birth, from, to) {
         for (let n = Math.max(1, Math.floor((from - birth) / b.ms) - 1); ; n++) {
             const t = b.at(n);
             if (t > to + DAY) break;
-            if (inWindow(t)) add(b, n, t);
+            if (!inWindow(t)) continue;
+            add(b, n, t);
+            const d = new Date(t);
+            if (d.getDate() === 13 && d.getDay() === 5) {
+                out.push(allDayEvent(t, "planetf13", `f13-${b.id}`, "fri13", `Your ${ordinal(n)} ${b.name} birthday is`,
+                    "a Friday the 13th", "", "", 7.5, `Your ${ordinal(n)} ${b.name} birthday is a Friday the 13th`));
+            }
         }
     }
+    // Round 10: Hebrew and Islamic birthdays join in ("Your 76th birthday is also your 76th Hebrew birthday").
+    for (const c of calendarBirthdays(birth, from, to)) add({ name: c.post.replace(" birthday", "") }, parseInt(c.main, 10), c.t);
     for (const list of byDate.values()) {
         if (list.length < 2) continue;
         const earth = list.find(x => !x.body), planets = list.filter(x => x.body);
@@ -678,20 +686,38 @@ function birthdayCoincidences(birth, from, to) {
             : `Your ${joined} are on the same day`;
         out.push(allDayEvent(list[0].t, "double", "two-birthdays", "double",
             earth ? `Your ${ordinal(earth.n)} birthday is also your` : "Your", joined, earth ? "" : "are on the same day",
-            "", 7, headline));
+            "", 7.5, headline));
     }
     // A full moon on your birthday; a Friday the 13th birthday; real birthdays for leap-day babies.
     const bd = new Date(birth);
-    const moons = fullMoonsBetween(from - DAY, to + DAY);
+    const moons = fullMoonsBetween(from - 32 * DAY, to + DAY), news = newMoonsBetween(from - DAY, to + DAY);
+    const eclipses = eclipsesBetween(from - DAY, to + DAY);
+    const onBirthday = (when, what, n, score, unitId, pattern, why = "") => {
+        if (when < from || when > to) return;
+        out.push({
+            t: when, allDay: false, score, pattern, unitId, family: pattern === "moonbday" ? "moon" : "skybday",
+            pre: `${what[0].toUpperCase()}${what.slice(1)} on your`, main: ordinal(n), mono: false, note: "", post: "birthday",
+            say: `${what} on your ${ordinal(n)} birthday`, why, also: [], named: false,
+            headline: `${what[0].toUpperCase()}${what.slice(1)} on your ${ordinal(n)} birthday`,
+        });
+    };
     for (const { n, t } of earthBirthdays(birth, from, to)) {
         const m = moons.find(x => dateKey(x) === dateKey(t));
-        if (m && m >= from && m <= to) {
-            out.push({
-                t: m, allDay: false, score: 7, pattern: "moonbday", unitId: "full-moon-birthday", family: "moon",
-                pre: "A full moon on your", main: ordinal(n), mono: false, note: "", post: "birthday",
-                say: `a full moon on your ${ordinal(n)} birthday`, why: "", also: [], named: false,
-                headline: `A full moon on your ${ordinal(n)} birthday`,
-            });
+        if (m) {
+            const md = new Date(m);
+            const blue = moons.some(x => x < m && new Date(x).getMonth() === md.getMonth() && new Date(x).getFullYear() === md.getFullYear());
+            if (blue) onBirthday(m, "a blue moon", n, 7.5, "blue-moon-birthday", "moonbday", "The second full moon in one calendar month");
+            else onBirthday(m, "a full moon", n, 7, "full-moon-birthday", "moonbday");
+        }
+        const nm = news.find(x => dateKey(x) === dateKey(t));
+        if (nm) onBirthday(nm, "a new moon", n, 7, "new-moon-birthday", "moonbday");
+        const y = new Date(t).getFullYear();
+        seasons(y).forEach((x, i) => {
+            if (dateKey(x) === dateKey(t)) onBirthday(x, `the ${["March equinox", "June solstice", "September equinox", "December solstice"][i]}`, n, 7, "season-birthday", "skybday");
+        });
+        for (const ec of eclipses) {
+            if (dateKey(ec.t) === dateKey(t)) onBirthday(ec.t, `a ${ec.kind} eclipse`, n, 7.5, "eclipse-birthday", "skybday",
+                "The moment of greatest eclipse. It can be seen from part of the Earth, not everywhere");
         }
         const d = new Date(t);
         if (bd.getDate() === 13 && d.getDate() === 13 && d.getDay() === 5 && inWindow(t)) {
@@ -736,6 +762,18 @@ const nthWeekday = (y, month, weekday, n) => { // n-th weekday (0 = Sunday) of m
     const first = new Date(y, month - 1, 1).getDay();
     return { m: month, d: 1 + ((weekday - first + 7) % 7) + 7 * (n - 1) };
 };
+const shift = ({ m, d }, days) => { const x = new Date(2001, m - 1, d + days); return { m: x.getMonth() + 1, d: x.getDate() }; };
+// Eid al-Fitr (1 Shawwal) can fall twice in one Gregorian year.
+const eids = y => {
+    const out = [];
+    const i0 = islamicFromFixed(rdFromLocal(new Date(y, 0, 1).getTime())).y;
+    for (const iy of [i0, i0 + 1]) {
+        const d = new Date(localFromRd(fixedFromIslamic(iy, 10, 1)));
+        if (d.getFullYear() === y) out.push({ name: "Eid al-Fitr", m: d.getMonth() + 1, d: d.getDate(),
+            why: "From the tabular Islamic calendar; where Eid follows the sighting of the new moon it can be a day later" });
+    }
+    return out;
+};
 const fromRd = rd => { const d = new Date(localFromRd(rd)); return { m: d.getMonth() + 1, d: d.getDate() }; };
 const holidayCache = new Map();
 function holidaysOf(y) {
@@ -747,6 +785,12 @@ function holidaysOf(y) {
         { name: "Passover", ...fromRd(fixedFromHebrew(y + 3760, 1, 15)), why: heb },
         { name: "Rosh Hashanah", ...fromRd(fixedFromHebrew(y + 3761, 7, 1)), why: heb },
         { name: "Hanukkah", ...fromRd(fixedFromHebrew(y + 3761, 9, 25)), why: `The first day of Hanukkah. ${heb}` },
+        { name: "Yom Kippur", ...fromRd(fixedFromHebrew(y + 3761, 7, 10)), why: heb },
+        { name: "Mardi Gras", ...shift(easter(y), -47), why: "Mardi Gras is 47 days before Easter" },
+        { name: "Good Friday", ...shift(easter(y), -2), why: "Good Friday is the Friday before Easter" },
+        ...eids(y),
+        { name: "the Mid-Autumn Festival", ...chineseDate(y, 8, 15), why: "The 15th day of the 8th month in the Chinese calendar, a full moon" },
+        { name: "Labor Day", ...nthWeekday(y, 9, 1, 1), why: "Labor Day in the US is the first Monday of September" },
         { name: "Thanksgiving", ...nthWeekday(y, 11, 4, 4), why: "Thanksgiving in the US is the fourth Thursday of November" },
         { name: "Mother's Day", ...nthWeekday(y, 5, 0, 2), why: "Mother's Day in the US is the second Sunday of May" },
         { name: "Father's Day", ...nthWeekday(y, 6, 0, 3), why: "Father's Day in the US is the third Sunday of June" },
@@ -766,6 +810,7 @@ const STARS = [
 const CONSTANT_AGES = [
     { years: Math.PI, main: "π", post: "years old", why: "π = 3.14159…" },
     { years: 10 * Math.PI, main: "π", post: "decades old", why: "π decades = 31.4159… years" },
+    { years: 10 * Math.E, main: "e", post: "decades old", why: "e (Euler's number) decades = 27.1828… years" },
 ];
 
 function roundNineMisc(birth, from, to) {
@@ -779,9 +824,22 @@ function roundNineMisc(birth, from, to) {
     for (const c of CONSTANT_AGES) {
         const t = afterExact(birth, c.years * JULIAN_YEAR);
         if (t >= from && t <= to) out.push({
-            t, allDay: false, score: 7, pattern: "constant", unitId: `pi-${c.post}`, family: "constant",
+            t, allDay: false, score: 7, pattern: "constant", unitId: `const-${c.main}-${c.post}`, family: "constant",
             pre: "You are", main: c.main, mono: false, note: "", post: c.post, say: `${c.main} ${c.post.replace(" old", "")}`,
             why: c.why, also: [], named: false, headline: `You are ${c.main} ${c.post}`,
+        });
+    }
+    // Dog years (round 10): the 1-to-7 convention, at nice counts, spread evenly within each year of life.
+    for (let n = 10; n <= 700; n++) {
+        if (!(n === 69 || /^[1-9]0+$/.test(String(n)) || /^([1-9])\1\1$/.test(String(n)))) continue;
+        const y = Math.floor(n / 7), a = addMonths(birth, 12 * y), z = addMonths(birth, 12 * (y + 1));
+        const t = a + ((n % 7) / 7) * (z - a);
+        if (t < from || t > to) continue;
+        out.push({
+            t, allDay: false, score: 7.5, pattern: "dog", unitId: "dog-years", family: "dog",
+            pre: "You are", main: groupDigits(n), mono: false, note: "", post: "dog years old", say: `${n} dog years`,
+            why: "By the old rule of thumb, 1 year = 7 dog years", also: [], named: false,
+            headline: `You are ${groupDigits(n)} dog years old`,
         });
     }
     // Hex-years: 16, 32, 48, 64, 80, 96 are 10, 20, 30, 40, 50, 60 in hexadecimal.
@@ -940,7 +998,8 @@ const GROUP_OF = {
     lived: "sky", parsec: "sky", spin: "sky", star: "sky",
     calcount: "calendar counts", weekday: "calendar counts", century: "calendar counts",
     coincidence: "coincidences", double: "coincidences", moonbday: "coincidences", fri13bday: "coincidences",
-    holiday: "coincidences", leapling: "coincidences",
+    holiday: "coincidences", leapling: "coincidences", skybday: "coincidences", planetf13: "coincidences",
+    dog: "dog years",
     zodiac: "other calendars", constant: "expressions", hexage: "hex words",
     word: "number words", mixed: "repeats", lifespan: "lifespans",
 };
