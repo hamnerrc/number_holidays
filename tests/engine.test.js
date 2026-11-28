@@ -123,6 +123,12 @@ test("no unit dominates a day: at most one event per unit, two per family", () =
         seen.set(u, (seen.get(u) || 0) + 1);
         seen.set(f, (seen.get(f) || 0) + 1);
         assert.ok(seen.get(u) <= 1 && seen.get(f) <= 2, e.headline);
-        if (e.kind === "stacked") { const k = `${day}|stacked`; seen.set(k, (seen.get(k) || 0) + 1); assert.ok(seen.get(k) <= 1, e.headline); }
+        if (e.kind === "stacked-plain") { const k = `${day}|stacked-plain`; seen.set(k, (seen.get(k) || 0) + 1); assert.ok(seen.get(k) <= 1, e.headline); }
     }
+});
+
+test("stacked names with an interesting count are their own kind", () => {
+    const st = life.filter(e => e.kind === "stacked" || e.kind === "stacked-plain");
+    assert.ok(st.some(e => e.kind === "stacked" && (e.main === "1" || /^(\d)\1+$/.test(e.main))));
+    for (const e of st.filter(e => e.kind === "stacked-plain")) assert.ok(!/^(\d)\1+$/.test(e.main) && e.main !== "1" && e.main !== "69", e.headline);
 });

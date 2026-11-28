@@ -174,7 +174,8 @@ function prefixedEvents(birth, from, to) {
             const name = c.n === 1 ? u.single : u.plural;
             out.push({
                 t, allDay: false, score, pattern: "prefix", unitId: u.single, family: u.family,
-                kind: u.stacked ? "stacked" : "prefix",
+                // Stacked prefix + an uninteresting count is the "unit-maxxing" kind: one a day.
+                kind: u.stacked ? (c.base <= 6 ? "stacked-plain" : "stacked") : "prefix",
                 pre: "You are", main: c.main, mono: false, note: "",
                 post: `${name} old`,
                 say: `${c.say} ${name}`,
@@ -497,8 +498,9 @@ function merge(events) {
 
 // Keep the DAY_CAP best events on each local day, with no unit dominating:
 // at most one per unit and two per unit family (seconds, days, Mars, calendars…) a day,
-// and at most one stacked-prefix name ("321 rontoyobicenturies") a day.
-const PER_UNIT = 1, PER_FAMILY = 2, PER_KIND = { stacked: 1, prefix: 3 };
+// and at most one stacked-prefix name with an uninteresting count ("321 rontoyobicenturies")
+// a day. Stacked names with an interesting count (1, 69, 444, 300) aren't limited by kind.
+const PER_UNIT = 1, PER_FAMILY = 2, PER_KIND = { "stacked-plain": 1, stacked: Infinity, prefix: 3 };
 function capPerDay(events) {
     const byDay = new Map();
     for (const e of events) {

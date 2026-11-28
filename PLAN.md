@@ -222,7 +222,8 @@ Deep research (`reports/Daily cool age sources.md`) plus a rating page. Results:
   gross, lakh/crore/oku, Maya units, moons, plain weekday counts, prefixed fortnights.
 - **New rule 12: the base unit must be one an average person knows.**
 - **New rule 13: no unit dominates.** Per day: one per unit, two per unit family,
-  one stacked-prefix name.
+  and one "unit-maxxing" name (stacked prefix + uninteresting count, e.g.
+  "321 rontoyobicenturies"). Stacked names with an interesting count (1, 69, 444) are exempt.
 
 Coverage now (`tools/coverage.js`): 68.8% of days 0–90; ~100% to age 10, ~55% after 40.
 Stacked-prefix names supply over half of it (without them: ~27%).
