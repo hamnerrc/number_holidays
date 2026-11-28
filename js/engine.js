@@ -74,7 +74,7 @@ function thinned(key, cands, stepMs) {
     thinCache.set(key, set);
     return set;
 }
-const THINNED = ["hex", "power", "factorial", "tower", "perfect", "repsq"];
+const THINNED = ["hex", "power", "factorial", "tower", "perfect", "repsq", "gauss"];
 
 // ---------- calendar arithmetic (local time) ----------
 
@@ -156,7 +156,7 @@ function numericEvents(birth, from, to) {
                 if (score < MIN_SCORE) continue;
                 const light = unit.light;
                 out.push({
-                    t, allDay: false, score, pattern: c.pattern, unitId: unit.id, family: unit.family,
+                    t, allDay: false, score, pattern: c.pattern, unitId: unit.id, family: unit.family, kind: unit.group,
                     pre: light ? "Light from your birth is now" : "You are",
                     main: c.main, mono: c.mono, note: c.note,
                     post: light ? `${unit.label} away` : `${unit.label} old`,
@@ -1061,6 +1061,18 @@ function lifeMilestones(birth, from, to) {
             });
         });
     }
+    // Leap seconds you've lived through (round 17): 27 from 1972 to 2016, none since.
+    LEAP_SECONDS.map(d => d - SECOND).filter(t => t > birth).forEach((t, i) => {
+        if (t < from || t > to) return;
+        const n = i + 1;
+        out.push({
+            t, allDay: false, score: 7, pattern: "life", unitId: "leap-seconds", family: "life",
+            pre: "You've now lived through", main: n === 1 ? "a leap second" : `${n} leap seconds`,
+            mono: false, note: "", post: "", say: `${n} leap seconds`,
+            why: "A leap second is added to keep clocks in step with the Earth's spin: 27 from 1972 to 2016, none since",
+            also: [], named: false, headline: `You've now lived through ${n === 1 ? "a leap second" : `${n} leap seconds`}`,
+        });
+    });
     // Great conjunctions of Jupiter and Saturn you've lived through (round 16), every one.
     GREAT_CONJUNCTIONS.filter(t => t > startOfDay(birth)).forEach((t, i) => {
         if (inWindow(t)) out.push(allDayEvent(t, "life", "great-conjunction", "life", "Your", ordinal(i + 1),
@@ -1217,7 +1229,7 @@ function capPerDay(events) {
 // total is set by the variety of rare things, and adding new kinds lets more through.
 export const SHARE_FACTOR = 1.5; // round 9: stricter (was 2)
 const GROUP_OF = {
-    pow2: "binary", ones: "binary", perfect: "expressions", repsq: "expressions",
+    pow2: "binary", ones: "binary", perfect: "expressions", repsq: "expressions", gauss: "expressions", planetday: "planet days",
     round: "round numbers", repdigit: "round numbers", nice: "round numbers", famous: "famous numbers",
     power: "expressions", tower: "expressions", factorial: "expressions",
     hex: "hex words",

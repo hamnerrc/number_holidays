@@ -143,6 +143,14 @@ export const PATTERNS = {
         return out;
     },
 
+    // Round 17: Gauss's sums, 1 + 2 + … + 100 = 5,050 (and 1,000 and 10,000).
+    gauss(lo, hi) {
+        return [100, 1000, 10000].map(n => ({ n, v: (n * (n + 1)) / 2 })).filter(({ v }) => v >= lo && v <= hi).map(({ n, v }) => ({
+            v, pattern: "gauss", main: `1 + 2 + … + ${groupDigits(n)}`, mono: false, note: "", say: `1 + 2 + … + ${groupDigits(n)}`,
+            why: `1 + 2 + … + ${groupDigits(n)} = ${groupDigits(v)}, the sum the young Gauss is said to have done in seconds`, base: 6.5,
+        }));
+    },
+
     tower(lo, hi) {
         return TOWERS
             .filter(({ v }) => v >= lo && v <= hi)

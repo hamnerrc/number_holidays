@@ -1,6 +1,6 @@
 # Number Holidays: Rebuild Plan (draft)
 
-> Status: **v14 shipped** (2026-11-28). Calibration rounds 1–6 and 9–16, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
+> Status: **v15 shipped** (2026-11-28). Calibration rounds 1–6 and 9–17, the round 7 rarity rule and round 8 share caps (§4). Open problem: density
 > (§4, last part). Run `node tools/density.js` to measure it.
 
 ## 1. The goal
@@ -363,6 +363,12 @@ repeating-date birthdays (3/3/33).
 - **In:** 69,420 hours (7), 404 weeks (6), 232,792,560 seconds (divisible by 1–20; 6), great
   conjunctions of Jupiter and Saturn (6; dates in right ascension from Wikipedia's table).
 - **Out:** "over 9,000" days (2), "a year's worth in a bigger unit" (1).
+
+### Calibration round 17 (2026-11-28)
+
+- **In:** leap seconds you've lived through (7), Mars, Jupiter and Venus days at round counts
+  (6; their own group), Gauss's sums 1 + 2 + … + 100/1,000/10,000 (6).
+- **Out:** 11⁴ = 14,641, a row of Pascal's triangle (2).
 
 ### Brainstorm queue
 - hundreds of rare things (each once in a while, never a stream), per round 7

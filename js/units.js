@@ -17,7 +17,7 @@ const JULIAN_YEAR = 365.25 * DAY; // used by SI-style definitions (century = 100
 const C = 299792458; // speed of light, m/s, exact by definition
 const CS_HZ = 9192631770; // caesium-133 ticks per second, exact by definition
 
-const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower", "factorial", "power", "perfect", "repsq"];
+const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower", "factorial", "power", "perfect", "repsq", "gauss"];
 const NUMERIC = ALL;
 
 export const UNITS = [
@@ -38,6 +38,14 @@ export const UNITS = [
     { id: "jupiter", family: "jupiter", label: "Jupiter years", kind: "exact", ms: 4332.59 * DAY, factor: 1, patterns: ["round", "nice"] },
     { id: "saturn", family: "saturn", label: "Saturn years", kind: "exact", ms: 10759.22 * DAY, factor: 1, patterns: ["round", "nice"] },
     { id: "uranus", family: "uranus", label: "Uranus years", kind: "exact", ms: 30688.5 * DAY, factor: 1, patterns: [] },
+
+    // Round 17: days on other planets (measured rotation periods), at round counts only.
+    { id: "mars-day", family: "planetday", group: "planetday", label: "Mars days", kind: "exact", ms: 88775.244 * SECOND, factor: 1, patterns: ["round"],
+        blurb: "1 Mars day (a sol) = 24 h 39 min 35 s" },
+    { id: "jupiter-day", family: "planetday", group: "planetday", label: "Jupiter days", kind: "exact", ms: 35729.71 * SECOND, factor: 1, patterns: ["round"],
+        blurb: "Jupiter spins once every 9 h 55 min 30 s" },
+    { id: "venus-day", family: "planetday", group: "planetday", label: "Venus days", kind: "exact", ms: 243.0226 * DAY, factor: 1, patterns: ["round"],
+        blurb: "Venus spins once every 243 Earth days, longer than its year" },
 
     { id: "cs", family: "cs", label: "caesium-133 ticks", kind: "exact", ms: SECOND / CS_HZ, factor: 0.9, patterns: ["pow2", "round"],
         blurb: "9,192,631,770 per second" },
