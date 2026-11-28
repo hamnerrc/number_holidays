@@ -160,9 +160,10 @@ function prefixedEvents(birth, from, to) {
             if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
             // Ties between names for the same moment: smaller counts (68 hectodays over
             // 680 decadays), then standard prefixes (milli over deci), then shorter names.
-            const score = c.base - (u.stacked ? 0.5 : 0) - 0.002 * String(c.n).length
+            const quality = c.base - (u.stacked ? 0.5 : 0);
+            if (quality < MIN_SCORE) continue; // the gate uses quality only, never tiebreaks
+            const score = quality - 0.002 * String(c.n).length
                 - (u.odd ? 0.0005 : 0) - 0.00001 * (c.n === 1 ? u.single : u.plural).length;
-            if (score < MIN_SCORE) continue;
             const name = c.n === 1 ? u.single : u.plural;
             out.push({
                 t, allDay: false, score, pattern: "prefix", unitId: u.single,
