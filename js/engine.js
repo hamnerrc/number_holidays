@@ -6,17 +6,21 @@
 //   t, allDay, score, pattern, unitId,
 //   pre, main, mono, note, post,  // "You are" | "1000…0" | "in binary" | "seconds old"
 //   say, why, also: [say…],        // spoken form, why it's cool, other ways to say it
-//   headline                       // one plain-text sentence (calendar title, sharing)
+//   headline,                      // one plain-text sentence (calendar title, sharing)
+//   named,                         // true for prefixed names ("1 gibisecond")
+//   sub,                           // { main, note } binary/hex visual kept from a renamed event
+//   track                          // { unitMs, count, unit } for the live odometer (timed events)
 // }
 
-import { UNITS, PREFIXES, PREFIX_BASES, TIME } from "./units.js";
-import { PATTERNS } from "./patterns.js";
+import { UNITS, PREFIXES, BINARY_PREFIXES, PREFIX_BASES, PLANETS, TIME } from "./units.js";
+import { PATTERNS, TOWERS } from "./patterns.js";
 import { LIFESPANS } from "./lifespans.js";
 import { ordinal, groupDigits, sup } from "./format.js";
 
 const { SECOND, MINUTE, HOUR, DAY, JULIAN_YEAR } = TIME;
 
 export const MIN_SCORE = 5.5;   // quality gate: nothing below this is ever shown
+export const DAY_CAP = 12;      // at most this many per day (the best ones)
 const MIN_AGE_MS = HOUR;        // ignore events in the first hour of life
 const MONTH_APPROX = 30.436875 * DAY;
 
@@ -56,21 +60,6 @@ function unitApproxMs(unit) {
     return unit.months * MONTH_APPROX;
 }
 
-// ---------- prefix aliases: 1,000,000,000 seconds -> "1 gigasecond" ----------
-
-const ALIAS_BASES = { s: "second", min: "minute", h: "hour", d: "day", wk: "week" };
-
-function prefixAlias(unitId, v) {
-    const base = ALIAS_BASES[unitId];
-    if (!base) return null;
-    const k = Math.floor(Math.log10(v));
-    const pf = PREFIXES.filter(p => p.e > 0 && p.e % 3 === 0 && p.e <= k && k - p.e <= 2).pop();
-    if (!pf) return null;
-    const n = Math.round(v / 10 ** pf.e);
-    if (n * 10 ** pf.e !== v) return null;
-    return `${n} ${pf.p}${base}${n === 1 ? "" : "s"}`;
-}
-
 // ---------- families ----------
 
 function numericEvents(birth, from, to) {
@@ -88,7 +77,6 @@ function numericEvents(birth, from, to) {
                 const score = c.base * unit.factor;
                 if (score < MIN_SCORE) continue;
                 const light = unit.light;
-                const alias = c.pattern === "round" ? prefixAlias(unit.id, c.v) : null;
                 out.push({
                     t, allDay: false, score, pattern: c.pattern, unitId: unit.id,
                     pre: light ? "The light from the moment you were born is now" : "You are",
@@ -96,7 +84,9 @@ function numericEvents(birth, from, to) {
                     post: light ? `${unit.label} away` : `${unit.label} old`,
                     say: `${c.say} ${unit.label}${c.pattern === "hex" ? " (in hex)" : ""}`,
                     why: [c.why, unit.blurb].filter(Boolean).join(" · "),
-                    also: alias ? [alias] : [],
+                    also: [],
+                    named: false,
+                    track: { unitMs: approx, count: c.v, unit: unit.label },
                     headline: light
                         ? `The light from your birth is now ${c.say} ${unit.label} away`
                         : `You are ${c.say} ${unit.label} old${c.pattern === "hex" ? " (in hex)" : ""}`,
@@ -107,48 +97,109 @@ function numericEvents(birth, from, to) {
     return out;
 }
 
-// n × (prefix × base): "333 megaseconds", "1 microcentury", "69 kiloseconds".
-const PREFIX_COUNTS = [
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ n, base: n === 1 ? 7 : 6, kind: "small" })),
-    ...[11, 22, 33, 44, 55, 66, 77, 88, 99, 111, 222, 333, 444, 555, 666, 777, 888, 999]
-        .map(n => ({ n, base: 6.5, kind: "repdigit" })),
-    { n: 69, base: 7, kind: "nice" },
-    { n: 42, base: 6, kind: "nice" },
-    { n: 420, base: 6, kind: "nice" },
-];
-const EXACT_BASES = new Set(["second", "minute", "hour", "day", "week"]);
+// n × (prefix × base): "68 hectodays", "1 gibisecond", "333 megaseconds", "1 picopebiweek".
+// Any whole count 1–999 (above that the next prefix takes over), plus power towers.
 const YEARS_IN = { year: 1, decade: 10, century: 100, millennium: 1000 };
+const MAX_COUNT = 999;
 
-function prefixedEvents(birth, from, to) {
+const PREFIXED_UNITS = (() => {
     const out = [];
-    PREFIX_BASES.forEach((b, bi) => {
-        for (const pf of PREFIXES) {
-            const unitMs = b.ms * 10 ** pf.e;
-            for (const { n, base, kind } of PREFIX_COUNTS) {
-                // n = 1..9 on second/minute/hour/day/week is just a round number (aliased above).
-                if (kind === "small" && EXACT_BASES.has(b.base)) continue;
-                // Whole numbers of years are birthdays, not prefix events.
-                if (YEARS_IN[b.base]) {
-                    const years = n * YEARS_IN[b.base] * 10 ** pf.e;
-                    if (years >= 1 && Math.abs(years - Math.round(years)) < 1e-9) continue;
-                }
-                const t = birth + n * unitMs;
-                if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
-                const score = (base - (pf.e % 3 ? 0.5 : 0)) * 0.95 + bi * 0.001;
-                if (score < MIN_SCORE) continue;
-                const name = `${pf.p}${n === 1 ? b.base : b.plural}`;
+    const si = [{ p: "", e: 0 }, ...PREFIXES];
+    const bin = [{ p: "", b: 0 }, ...BINARY_PREFIXES];
+    for (const base of PREFIX_BASES) {
+        for (const s of si) {
+            for (const bp of bin) {
+                if (!s.p && !bp.p) continue;
+                const mult = 10 ** s.e * 2 ** bp.b;
+                const expr = [s.e ? `10${sup(s.e)}` : "", bp.b ? `2${sup(bp.b)}` : ""].filter(Boolean).join(" × ");
                 out.push({
-                    t, allDay: false, score, pattern: "prefix", unitId: `${pf.p}${b.base}`,
-                    pre: "You are", main: String(n), mono: false, note: "",
-                    post: `${name} old`,
-                    say: `${n} ${name}`,
-                    why: `1 ${pf.p}${b.base} = 10${sup(pf.e)} ${b.plural} · ${describeDuration(n * unitMs)}`,
-                    also: [],
-                    headline: `You are ${n} ${name} old`,
+                    single: s.p + bp.p + base.base,
+                    plural: s.p + bp.p + base.plural,
+                    ms: base.ms * mult,
+                    days: base.days ? base.days * mult : null,
+                    years: YEARS_IN[base.base] ? YEARS_IN[base.base] * mult : null,
+                    stacked: Boolean(s.p && bp.p),
+                    odd: s.e % 3 !== 0, // deci/centi/deca/hecto
+                    def: `1 ${s.p + bp.p + base.base} = ${expr} ${base.plural}`,
                 });
             }
         }
-    });
+    }
+    return out;
+})();
+
+const isInt = x => Math.abs(x - Math.round(x)) < 1e-9;
+const isRepdigit = n => n > 10 && /^(\d)\1+$/.test(String(n));
+
+function countScore(n) {
+    if (n === 1) return 7;
+    if (n === 69) return 7;
+    if (isRepdigit(n)) return 6.5;
+    if (n % 10 === 0 && /^\d0+$/.test(String(n))) return 6.5; // 10, 20, 300…
+    return 6;
+}
+
+function prefixedEvents(birth, from, to) {
+    const out = [];
+    for (const u of PREFIXED_UNITS) {
+        const counts = [];
+        const nLo = Math.max(1, Math.ceil((from - birth) / u.ms - 1e-9));
+        const nHi = Math.min(MAX_COUNT, Math.floor((to - birth) / u.ms + 1e-9));
+        for (let n = nLo; n <= nHi; n++) counts.push({ n, main: String(n), say: String(n), base: countScore(n), why: "" });
+        for (const tw of TOWERS) {
+            // Towers only on single-prefix units ("3↑↑3 microseconds"), never stacked ones.
+            if (tw.v <= MAX_COUNT || u.stacked) continue;
+            const t = birth + tw.v * u.ms;
+            if (t >= from && t <= to) counts.push({ n: tw.v, main: tw.main, say: tw.say, base: tw.base, why: tw.why });
+        }
+        for (const c of counts) {
+            // Whole numbers of years are ordinary birthdays, not prefix events.
+            if (u.years && c.n * u.years >= 1 && isInt(c.n * u.years)) continue;
+            const days = u.days ? c.n * u.days : null;
+            const t = days && isInt(days) ? addDays(birth, Math.round(days)) : birth + c.n * u.ms;
+            if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
+            // Ties between names for the same moment: smaller counts (68 hectodays over
+            // 680 decadays), then standard prefixes (milli over deci), then shorter names.
+            const score = c.base - (u.stacked ? 0.5 : 0) - 0.002 * String(c.n).length
+                - (u.odd ? 0.0005 : 0) - 0.00001 * (c.n === 1 ? u.single : u.plural).length;
+            if (score < MIN_SCORE) continue;
+            const name = c.n === 1 ? u.single : u.plural;
+            out.push({
+                t, allDay: false, score, pattern: "prefix", unitId: u.single,
+                pre: "You are", main: c.main, mono: false, note: "",
+                post: `${name} old`,
+                say: `${c.say} ${name}`,
+                why: [c.why, `${u.def} · ${describeDuration(c.n * u.ms)}`].filter(Boolean).join(" · "),
+                also: [], named: true,
+                track: { unitMs: u.ms, count: c.n, unit: u.plural },
+                headline: `You are ${c.say} ${name} old`,
+            });
+        }
+    }
+    return out;
+}
+
+function planetBirthdays(birth, from, to) {
+    const out = [];
+    for (const id of PLANETS) {
+        const u = UNITS.find(x => x.id === id);
+        const planet = u.label.replace(" years", "");
+        const nLo = Math.max(1, Math.ceil((from - birth) / u.ms));
+        const nHi = Math.floor((to - birth) / u.ms);
+        for (let n = nLo; n <= nHi; n++) {
+            const t = birth + n * u.ms;
+            out.push({
+                t, allDay: false, score: 6.5, pattern: "planet", unitId: `${id}-birthday`,
+                pre: "Happy", main: ordinal(n), mono: false, note: "",
+                post: `${planet} birthday`,
+                say: `your ${ordinal(n)} ${planet} birthday`,
+                why: `one ${planet} year is ${groupDigits(Math.round(u.ms / DAY))} Earth days`,
+                also: [], named: false,
+                track: { unitMs: u.ms, count: n, unit: `${planet} years` },
+                headline: `Happy ${ordinal(n)} ${planet} birthday`,
+            });
+        }
+    }
     return out;
 }
 
@@ -183,7 +234,7 @@ function weekdayEvents(birth, from, to) {
                 post: WEEKDAYS[w],
                 say: `your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
                 why: `counting every ${WEEKDAYS[w]} since you were born${w === bw ? " (you were born on one)" : ""}`,
-                also: [],
+                also: [], named: false,
                 headline: `Today is your ${ordinal(c.v)} ${WEEKDAYS[w]}`,
             });
         }
@@ -205,7 +256,7 @@ function lifespanEvents(birth, from, to) {
             post: "ever got",
             say: `as old as ${p.name} ever got`,
             why: `${p.name} lived ${groupDigits(days)} days, about ${years} years (${p.born.slice(0, 4)}–${p.died.slice(0, 4)}). Tomorrow you'll have outlived them.`,
-            also: [],
+            also: [], named: false,
             headline: `Today you're exactly as old as ${p.name} ever got`,
         });
     }
@@ -227,14 +278,23 @@ function offsetNote(dt) {
     return ` (${s} ${dt < 0 ? "earlier" : "later"})`;
 }
 
+// A prefixed name replaces a plain one at the same moment ("1 gibisecond" over
+// "2³⁰ seconds"); the binary/hex visual is kept as `sub`.
 function pickBest(cluster) {
-    const best = cluster.reduce((a, b) => (b.score > a.score ? b : a));
+    const top = cluster.reduce((a, b) => (b.score > a.score ? b : a));
+    // Renaming only applies to the exact same moment, not a neighbour in the same minute.
+    const same = cluster.filter(e => Math.abs(e.t - top.t) <= 1);
+    const named = same.filter(e => e.named);
+    const best = named.length ? named.reduce((a, b) => (b.score > a.score ? b : a)) : top;
+    const visual = same.find(e => e.mono && e !== best);
+    if (visual && !best.mono) best.sub = { main: visual.main, note: visual.note, track: visual.track };
+    best.score = top.score;
     const also = [];
     for (const e of cluster) {
         if (e === best) { also.push(...e.also); continue; }
         also.push(e.allDay ? e.headline : e.say + offsetNote(e.t - best.t), ...e.also);
     }
-    best.also = [...new Set(also)];
+    best.also = [...new Set(also)].slice(0, 5);
     return best;
 }
 
@@ -261,15 +321,35 @@ function merge(events) {
     return out.sort((a, b) => a.t - b.t);
 }
 
+// Keep the DAY_CAP best events on each local day.
+function capPerDay(events) {
+    const byDay = new Map();
+    for (const e of events) {
+        const k = new Date(e.t).toDateString();
+        if (!byDay.has(k)) byDay.set(k, []);
+        byDay.get(k).push(e);
+    }
+    const keep = new Set();
+    for (const list of byDay.values()) {
+        [...list].sort((a, b) => b.score - a.score || a.t - b.t).slice(0, DAY_CAP).forEach(e => keep.add(e));
+    }
+    return events.filter(e => keep.has(e));
+}
+
 export function computeEvents(birth, from, to) {
     from = Math.max(from, birth);
     if (to <= from) return [];
-    return merge([
-        ...numericEvents(birth, from, to),
-        ...prefixedEvents(birth, from, to),
-        ...weekdayEvents(birth, from, to),
-        ...lifespanEvents(birth, from, to),
-    ]);
+    // Work in whole local days so the per-day cap sees every candidate of a day.
+    const dayFrom = Math.max(birth, startOfDay(from));
+    const dayTo = addDays(startOfDay(to), 1);
+    const all = capPerDay(merge([
+        ...numericEvents(birth, dayFrom, dayTo),
+        ...prefixedEvents(birth, dayFrom, dayTo),
+        ...planetBirthdays(birth, dayFrom, dayTo),
+        ...weekdayEvents(birth, dayFrom, dayTo),
+        ...lifespanEvents(birth, dayFrom, dayTo),
+    ]));
+    return all.filter(e => (e.allDay ? e.t + DAY > from : e.t >= from) && e.t <= to);
 }
 
 export const ageYears = (birth, t) => (t - birth) / (365.2425 * DAY);

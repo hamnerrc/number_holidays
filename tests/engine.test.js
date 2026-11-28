@@ -8,19 +8,18 @@ const YEAR = 365.2425 * DAY;
 const birth = Date.parse("2000-01-01T00:00:00");
 const life = computeEvents(birth, birth, birth + 100 * YEAR);
 
-test("gigasecond lands exactly 10^9 s after birth and absorbs the ns/ms duplicates", () => {
+test("gigasecond: named '1 gigasecond', 10^9 s after birth, absorbs the plain names", () => {
     const g = life.filter(e => e.t === birth + 1e12);
     assert.equal(g.length, 1);
-    assert.equal(g[0].unitId, "s");
-    assert.ok(g[0].also.includes("1 gigasecond"));
-    assert.ok(g[0].also.some(a => a.includes("milliseconds")));
+    assert.equal(g[0].headline, "You are 1 gigasecond old");
+    assert.ok(g[0].also.includes("1 billion seconds"));
 });
 
-test("2^30 seconds is shown in binary as a 1 and thirty 0s", () => {
-    const e = life.find(e => e.pattern === "pow2" && e.unitId === "s" && e.t === birth + 2 ** 30 * 1000);
-    assert.ok(e);
-    assert.equal(e.main, "1" + "0".repeat(30));
-    assert.equal(e.note, "in binary");
+test("2^30 seconds is named '1 gibisecond' and keeps the binary visual", () => {
+    const e = life.find(e => e.t === birth + 2 ** 30 * 1000);
+    assert.equal(e.headline, "You are 1 gibisecond old");
+    assert.equal(e.sub.main, "1" + "0".repeat(30));
+    assert.equal(e.sub.note, "in binary");
 });
 
 test("calendar months keep the day of month", () => {
@@ -66,13 +65,30 @@ test("no duplicate times: timed events on distinct clock minutes, all-day ones o
     assert.equal(new Set(dates).size, dates.length);
 });
 
-test("1,000,000,000 s beats 999,999,999 s a second earlier", () => {
+test("same minute: 999,999,999 s (a second earlier) folds into 1 gigasecond", () => {
     const e = life.find(e => e.t === birth + 1e12);
-    assert.equal(e.main, "1,000,000,000");
     assert.ok(e.also.some(a => a.startsWith("999,999,999 seconds (1 s earlier)")));
 });
 
 test("events a minute apart both stay (2^24 - 1 and 2^24 minutes)", () => {
     assert.ok(life.find(e => e.unitId === "min" && e.pattern === "ones" && e.main === "1".repeat(24)));
-    assert.ok(life.find(e => e.unitId === "min" && e.pattern === "pow2" && e.main === "1" + "0".repeat(24)));
+    const pow = life.find(e => e.t === birth + 2 ** 24 * 60000);
+    assert.equal(pow.headline, "You are 16 mebiminutes old");
+    assert.equal(pow.sub.main, "1" + "0".repeat(24));
+});
+
+test("prefixed counts: any whole number 1–999, never more", () => {
+    const pre = life.filter(e => e.pattern === "prefix" && /^\d+$/.test(e.main));
+    assert.ok(pre.length > 1000);
+    for (const e of pre) assert.ok(+e.main >= 1 && +e.main <= 999, e.headline);
+    assert.ok(life.some(e => e.headline === "You are 68 hectodays old"));
+});
+
+test("planet birthdays, power towers, and the per-day cap", () => {
+    assert.ok(life.some(e => e.headline === "Happy 100th Mercury birthday" || e.also.includes("your 100th Mercury birthday")));
+    assert.ok(life.some(e => e.headline === "Happy 1st Uranus birthday" || e.also.includes("your 1st Uranus birthday")));
+    assert.ok(life.some(e => e.main === "9⁹" || e.also.some(a => a.startsWith("9⁹"))));
+    const perDay = new Map();
+    for (const e of life) perDay.set(new Date(e.t).toDateString(), (perDay.get(new Date(e.t).toDateString()) || 0) + 1);
+    assert.ok(Math.max(...perDay.values()) <= 12);
 });

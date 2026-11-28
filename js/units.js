@@ -17,12 +17,12 @@ const JULIAN_YEAR = 365.25 * DAY; // used by SI-style definitions (century = 100
 const C = 299792458; // speed of light, m/s, exact by definition
 const CS_HZ = 9192631770; // caesium-133 ticks per second, exact by definition
 
-const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice"];
-const NUMERIC = ["pow2", "ones", "round", "repdigit", "hex", "nice"];
+const ALL = ["pow2", "ones", "round", "repdigit", "hex", "nice", "tower"];
+const NUMERIC = ALL;
 
 export const UNITS = [
-    { id: "ns", label: "nanoseconds", kind: "exact", ms: 1e-6, factor: 0.85, patterns: ["pow2", "ones", "round"] },
-    { id: "ms", label: "milliseconds", kind: "exact", ms: 1, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit"] },
+    { id: "ns", label: "nanoseconds", kind: "exact", ms: 1e-6, factor: 0.85, patterns: ["pow2", "ones", "round", "tower"] },
+    { id: "ms", label: "milliseconds", kind: "exact", ms: 1, factor: 0.9, patterns: ["pow2", "ones", "round", "repdigit", "tower"] },
     { id: "s", label: "seconds", kind: "exact", ms: SECOND, factor: 1, patterns: ALL },
     { id: "min", label: "minutes", kind: "exact", ms: MINUTE, factor: 1, patterns: ALL },
     { id: "h", label: "hours", kind: "exact", ms: HOUR, factor: 1, patterns: ALL },
@@ -37,6 +37,7 @@ export const UNITS = [
     { id: "mars", label: "Mars years", kind: "exact", ms: 686.98 * DAY, factor: 1, patterns: ["pow2", "round", "repdigit", "nice"] },
     { id: "jupiter", label: "Jupiter years", kind: "exact", ms: 4332.59 * DAY, factor: 1, patterns: ["round", "nice"] },
     { id: "saturn", label: "Saturn years", kind: "exact", ms: 10759.22 * DAY, factor: 1, patterns: ["round", "nice"] },
+    { id: "uranus", label: "Uranus years", kind: "exact", ms: 30688.5 * DAY, factor: 1, patterns: [] },
 
     { id: "beat", label: "Swatch .beats", kind: "exact", ms: 86.4 * SECOND, factor: 0.85, patterns: ["pow2", "round", "repdigit", "hex"] },
     { id: "cs", label: "caesium-133 ticks", kind: "exact", ms: SECOND / CS_HZ, factor: 0.9, patterns: ["pow2", "round"],
@@ -48,10 +49,13 @@ export const UNITS = [
     { id: "light-au", label: "astronomical units", kind: "exact", ms: (149597870700 / C) * SECOND, factor: 0.75, patterns: ["round"], light: true },
 ];
 
-// Prefixed units: "333 megaseconds", "1 nanomillennium", "11 kilodays".
-// Each base gets every prefix that puts a small count (1–999) inside a human lifetime.
-// Note: d × 10ⁿ counts are already round numbers, so prefixes mostly matter for
-// repdigit and "nice" counts and for how an event is said.
+// Planets whose every whole year is a birthday ("Happy 131st Mercury birthday").
+export const PLANETS = ["mercury", "venus", "mars", "jupiter", "saturn", "uranus"];
+
+// Prefixed units: "68 hectodays", "1 gibisecond", "333 megaseconds", "1 picopebiweek".
+// SI prefix, binary prefix, or both stacked, on each base unit. Any whole count from
+// 1 to 999 counts (above that, the next prefix takes over). SI × SI stacking is left
+// out on purpose: it is always another power of 10, so it adds no new moments.
 export const PREFIXES = [
     { p: "quecto", e: -30 }, { p: "ronto", e: -27 }, { p: "yocto", e: -24 }, { p: "zepto", e: -21 },
     { p: "atto", e: -18 }, { p: "femto", e: -15 }, { p: "pico", e: -12 }, { p: "nano", e: -9 },
@@ -61,12 +65,17 @@ export const PREFIXES = [
     { p: "zetta", e: 21 }, { p: "yotta", e: 24 }, { p: "ronna", e: 27 }, { p: "quetta", e: 30 },
 ];
 
+export const BINARY_PREFIXES = [
+    { p: "kibi", b: 10 }, { p: "mebi", b: 20 }, { p: "gibi", b: 30 }, { p: "tebi", b: 40 },
+    { p: "pebi", b: 50 }, { p: "exbi", b: 60 }, { p: "zebi", b: 70 }, { p: "yobi", b: 80 },
+];
+
 export const PREFIX_BASES = [
     { base: "second", plural: "seconds", ms: SECOND },
     { base: "minute", plural: "minutes", ms: MINUTE },
     { base: "hour", plural: "hours", ms: HOUR },
-    { base: "day", plural: "days", ms: DAY },
-    { base: "week", plural: "weeks", ms: 7 * DAY },
+    { base: "day", plural: "days", ms: DAY, days: 1 },
+    { base: "week", plural: "weeks", ms: 7 * DAY, days: 7 },
     { base: "year", plural: "years", ms: JULIAN_YEAR },
     { base: "decade", plural: "decades", ms: 10 * JULIAN_YEAR },
     { base: "century", plural: "centuries", ms: 100 * JULIAN_YEAR },

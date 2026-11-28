@@ -95,6 +95,12 @@ export const PATTERNS = {
             }));
     },
 
+    tower(lo, hi) {
+        return TOWERS
+            .filter(({ v }) => v >= lo && v <= hi)
+            .map(x => ({ ...x, pattern: "tower", mono: false, note: "" }));
+    },
+
     nice(lo, hi) {
         return NICE_NUMBERS
             .filter(({ v }) => v >= lo && v <= hi)
@@ -112,6 +118,17 @@ export const HEX_WORDS = [
     "F00D", "C0DE", "C0C0A", "D0D0", "5AFE", "BA5E", "DECAF", "ACCEDE", "BEADED",
     "DECADE", "FACADE", "DEFACE", "DEC0DE", "C0FFEE", "BA0BAB", "DEFACED",
     "DEADBEEF", "CAFEBABE", "FEEDFACE", "BADC0FFEE",
+];
+
+// Power towers / up-arrow notation, all with one repeated digit.
+// n↑↑2 = nⁿ; 2↑↑4 = 2^2^2^2 = 65,536; 3↑↑3 = 3^3^3 = 7,625,597,484,987.
+export const TOWERS = [
+    ...[3, 5, 6, 7, 9, 11, 12, 13, 14, 15].map(n => ({   // skip 2, 4, 8 (powers of 2) and 10 (round)
+        v: n ** n, main: `${n}${sup(n)}`, say: `${n}${sup(n)}`,
+        why: `${n} to the ${n}th (${n}↑↑2) = ${groupDigits(n ** n)}`, base: 7,
+    })),
+    { v: 65536, main: "2↑↑4", say: "2↑↑4", why: "a power tower of four 2s: 2^2^2^2 = 65,536", base: 7.5 },
+    { v: 7625597484987, main: "3↑↑3", say: "3↑↑3", why: "a power tower of three 3s: 3^3^3 = 7,625,597,484,987", base: 7.5 },
 ];
 
 // Small numbers everyone knows. Calibrated on "69 Venus years" (8/10).
