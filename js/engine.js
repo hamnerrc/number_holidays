@@ -50,8 +50,27 @@ function startOfDay(ms) {
     return d.getTime();
 }
 
+// ---------- leap seconds ----------
+// "N seconds old" means N SI seconds elapsed. Clocks (and JS time) skip the 27 leap
+// seconds inserted 1972–2016, so an exact-duration moment lands that many seconds
+// earlier on the clock for anyone born before them. No more are planned (CGPM 2026).
+const LEAP_SECONDS = ["1972-07-01", "1973-01-01", "1974-01-01", "1975-01-01", "1976-01-01", "1977-01-01",
+    "1978-01-01", "1979-01-01", "1980-01-01", "1981-07-01", "1982-07-01", "1983-07-01", "1985-07-01", "1988-01-01",
+    "1990-01-01", "1991-01-01", "1992-07-01", "1993-07-01", "1994-07-01", "1996-01-01", "1997-07-01", "1999-01-01",
+    "2006-01-01", "2009-01-01", "2012-07-01", "2015-07-01", "2017-01-01"].map(d => Date.parse(d + "T00:00:00Z"));
+
+// Clock time of the moment `elapsed` SI milliseconds after birth.
+export function afterExact(birth, elapsed) {
+    let t = birth + elapsed;
+    for (let i = 0; i < 2; i++) {
+        const n = LEAP_SECONDS.filter(l => l > birth && l <= t).length;
+        t = birth + elapsed - n * SECOND;
+    }
+    return t;
+}
+
 function unitTime(unit, birth, v) {
-    if (unit.kind === "exact") return birth + v * unit.ms;
+    if (unit.kind === "exact") return afterExact(birth, v * unit.ms);
     if (unit.kind === "days") return addDays(birth, v * unit.days);
     return addMonths(birth, v * unit.months);
 }
@@ -163,7 +182,7 @@ function prefixedEvents(birth, from, to) {
             if (months && isInt(months) && Math.round(months) % 12 === 0) continue;
             const days = u.days ? c.n * u.days : null;
             const t = months && isInt(months) ? addMonths(birth, Math.round(months))
-                : days && isInt(days) ? addDays(birth, Math.round(days)) : birth + c.n * u.ms;
+                : days && isInt(days) ? addDays(birth, Math.round(days)) : afterExact(birth, c.n * u.ms);
             if (t < from || t > to || t - birth < MIN_AGE_MS) continue;
             // Ties between names for the same moment: smaller counts (68 hectodays over
             // 680 decadays), then standard prefixes (milli over deci), then shorter names.
@@ -197,7 +216,7 @@ function planetBirthdays(birth, from, to) {
         const nLo = Math.max(1, Math.ceil((from - birth) / u.ms));
         const nHi = Math.floor((to - birth) / u.ms);
         for (let n = nLo; n <= nHi; n++) {
-            const t = birth + n * u.ms;
+            const t = afterExact(birth, n * u.ms);
             out.push({
                 t, allDay: false, score: 6.5, pattern: "planet", unitId: `${id}-birthday`, family: id,
                 pre: "Your", main: ordinal(n), mono: false, note: "",
@@ -314,7 +333,7 @@ function lunarMonths(birth, from, to) {
     const nHi = Math.min(MAX_COUNT, Math.floor((to - birth) / LUNAR_MONTH_MS));
     for (let n = nLo; n <= nHi; n++) {
         out.push({
-            t: birth + n * LUNAR_MONTH_MS, allDay: false, score: countScore(n), pattern: "lunar", unitId: "lunar",
+            t: afterExact(birth, n * LUNAR_MONTH_MS), allDay: false, score: countScore(n), pattern: "lunar", unitId: "lunar",
             family: "lunar", pre: "You are", main: String(n), mono: false, note: "", post: "lunar months old",
             say: `${n} lunar months`, why: "1 lunar month = 29 days 12 h 44 min 3⅓ s, the Hebrew calendar's fixed month",
             also: [], named: false, track: { unitMs: LUNAR_MONTH_MS, count: n, unit: "lunar months" },
@@ -386,12 +405,12 @@ function mixedRepeats(birth, from, to) {
 // ---------- counting words: "four score years", "a myriad days" ----------
 
 const SCORE_UNITS = [
-    { label: "hours", family: "hour", at: (b, n) => b + n * HOUR },
+    { label: "hours", family: "hour", at: (b, n) => afterExact(b, n * HOUR) },
     { label: "days", family: "day", at: (b, n) => addDays(b, n) },
     { label: "weeks", family: "week", at: (b, n) => addDays(b, 7 * n) },
     { label: "months", family: "month", at: (b, n) => addMonths(b, n) },
     { label: "years", family: "year", at: (b, n) => addMonths(b, 12 * n) },
-    ...PLANETS.map(id => { const u = UNITS.find(x => x.id === id); return { label: u.label, family: id, at: (b, n) => b + n * u.ms }; }),
+    ...PLANETS.map(id => { const u = UNITS.find(x => x.id === id); return { label: u.label, family: id, at: (b, n) => afterExact(b, n * u.ms) }; }),
 ];
 const NUMBER_WORDS = ["", "a", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
     "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -415,7 +434,7 @@ function wordEvents(birth, from, to) {
     }
     for (const u of [{ label: "seconds", family: "second", ms: SECOND }, { label: "minutes", family: "minute", ms: MINUTE },
         { label: "hours", family: "hour", ms: HOUR }]) {
-        push(birth + 1e4 * u.ms, "a myriad", u.label, 7.5, u.family, `myriad-${u.label}`, "1 myriad = 10,000");
+        push(afterExact(birth, 1e4 * u.ms), "a myriad", u.label, 7.5, u.family, `myriad-${u.label}`, "1 myriad = 10,000");
     }
     push(addDays(birth, 1e4), "a myriad", "days", 7.5, "day", "myriad-days", "1 myriad = 10,000");
     return out;

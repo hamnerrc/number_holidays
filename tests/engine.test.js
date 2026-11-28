@@ -8,15 +8,15 @@ const YEAR = 365.2425 * DAY;
 const birth = Date.parse("2000-01-01T00:00:00");
 const life = computeEvents(birth, birth, birth + 100 * YEAR);
 
-test("gigasecond: named '1 gigasecond', 10^9 s after birth, absorbs the plain names", () => {
-    const g = life.filter(e => e.t === birth + 1e12);
+test("gigasecond: named '1 gigasecond', 10^9 SI seconds after birth (minus 5 leap seconds), absorbs the plain names", () => {
+    const g = life.filter(e => e.t === birth + 1e12 - 5000); // leap seconds 2006, 2009, 2012, 2015, 2017
     assert.equal(g.length, 1);
     assert.equal(g[0].headline, "You are 1 gigasecond old");
     assert.ok(g[0].also.includes("1 billion seconds"));
 });
 
 test("2^30 seconds is named '1 gibisecond' and keeps the binary visual", () => {
-    const e = life.find(e => e.t === birth + 2 ** 30 * 1000);
+    const e = life.find(e => e.t === birth + 2 ** 30 * 1000 - 5000);
     assert.equal(e.headline, "You are 1 gibisecond old");
     assert.equal(e.sub.main, "1" + "0".repeat(30));
     assert.equal(e.sub.note, "in binary");
@@ -66,13 +66,13 @@ test("no duplicate times: timed events on distinct clock minutes, all-day ones o
 });
 
 test("same minute: 999,999,999 s (a second earlier) folds into 1 gigasecond", () => {
-    const e = life.find(e => e.t === birth + 1e12);
+    const e = life.find(e => e.t === birth + 1e12 - 5000);
     assert.ok(e.also.some(a => a.startsWith("999,999,999 seconds (1 s earlier)")));
 });
 
 test("events a minute apart both stay (2^24 - 1 and 2^24 minutes)", () => {
     assert.ok(life.find(e => e.unitId === "min" && e.pattern === "ones" && e.main === "1".repeat(24)));
-    const pow = life.find(e => e.t === birth + 2 ** 24 * 60000);
+    const pow = life.find(e => e.t === birth + 2 ** 24 * 60000 - 5000);
     assert.equal(pow.headline, "You are 16 mebiminutes old");
     assert.equal(pow.sub.main, "1" + "0".repeat(24));
 });
@@ -131,4 +131,11 @@ test("stacked names with an interesting count are their own kind", () => {
     const st = life.filter(e => e.kind === "stacked" || e.kind === "stacked-plain");
     assert.ok(st.some(e => e.kind === "stacked" && (e.main === "1" || /^(\d)\1+$/.test(e.main))));
     for (const e of st.filter(e => e.kind === "stacked-plain")) assert.ok(!/^(\d)\1+$/.test(e.main) && e.main !== "1" && e.main !== "69", e.headline);
+});
+
+test("leap seconds: born before 1972 gets all 27; born after 2017 gets none", async () => {
+    const { afterExact } = await import("../js/engine.js");
+    const old = Date.parse("1960-05-05T00:00:00Z"), young = Date.parse("2018-01-01T00:00:00Z");
+    assert.equal(afterExact(old, 2e12) - old, 2e12 - 27000);
+    assert.equal(afterExact(young, 1e12) - young, 1e12);
 });
